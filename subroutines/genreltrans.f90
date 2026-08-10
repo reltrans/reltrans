@@ -251,7 +251,7 @@ contains
 end module m_genreltrans
 
 
-subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
+subroutine genreltrans(Cp, dset, corona_config, ear, ne, param, ifl, photar)
 ! All reltrans flavours are calculated in this subroutine.
 ! Cp and dset are the settings:
 ! |Cp|=1 means use cut-off power-law, |Cp|=2 means use nthcomp
@@ -288,7 +288,7 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
     implicit none
     ! Args:
     integer, intent(inout) :: ifl
-    integer, intent(in) :: Cp, dset, ne, nlp
+    integer, intent(in) :: Cp, dset, ne, corona_config
     real(wp), intent(inout) :: param(32)
     real(wp), intent(out) :: photar(ne)
     ! Variables of the subroutine
@@ -319,7 +319,7 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
 
     config => global_config
 
-    call unwrap_arguments(model_args, nlp, dset, param, Cp)
+    call unwrap_arguments(model_args, corona_config, dset, param, Cp)
     call config_frequency(config, model_args)
     call arguments_check(config, model_args)
 
@@ -336,9 +336,9 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
         config%firstcall = .false.
         config%needtrans = .true.
         config%needconv = .true.
-        !this is needed to reallocate arrays with realloc_arrays, if firstcall 
+        !this is needed to reallocate arrays with realloc_arrays, if firstcall
         !is set to true externally
-        prev_nf = 0 
+        prev_nf = 0
         ! set sensible distance for observer from the BH
         d = 1.0e5_wp
         ! Zero all of the saved parameters on the first call.
@@ -351,7 +351,7 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
 
     ! reallocated frequency dependent arrays
     call realloc_arrays(config, model_args, arrays, prev_nf, flosave, fhisave)
-    
+
     ifl = 1
 
     ! Note: the two different calls are because for the double lP we set the
@@ -382,11 +382,11 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
     if (config%needtrans)then
        ! allocate lensing/reflection fraction arrays if necessary
        if (allocated(lens)) deallocate(lens)
-       allocate (lens(nlp))
+       allocate (lens(model_args%nlp))
        if (allocated(frobs)) deallocate(frobs)
-       allocate (frobs(nlp))
+       allocate (frobs(model_args%nlp))
        if (allocated(frrel)) deallocate(frrel)
-       allocate (frrel(nlp))
+       allocate (frrel(model_args%nlp))
        ! Trace the lamppost-to-observer geodesics (continuum), then the
        ! lamppost-to-disc and disc-to-observer geodesics and the disc transfer
        ! function kernel for the given parameters
@@ -424,7 +424,7 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
         call CPU_TIME (time_end)
         print *, 'Convolutions runtime: ', time_end - time_start, ' seconds'
     endif
-    
+
     ! Calculate absorption
     call tbabs(arrays%earx, nex, model_args%nh, Ifl, absorbx, photerx)
 
@@ -432,10 +432,10 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
     ! different subroutine
     if (model_args%ReIm .eq. 7) then
         ! tbd - implement zero cohernece in lag_freq
-        if (nlp .gt. 1 .and. model_args%beta_p .eq. 0.0_wp) then
+        if (model_args%nlp .gt. 1 .and. model_args%beta_p .eq. 0.0_wp) then
             call lag_freq_nocoh(nex, arrays%earx, config%nf, arrays%fix,       &
                  config%flo, config%fhi, config%Emin,                          &
-                 config%Emax, nlp, arrays%contx, absorbx, tauso,               &
+                 config%Emax, model_args%nlp, arrays%contx, absorbx, tauso,    &
                  gso, arrays%ReW0, arrays%ImW0, arrays%ReW1,                   &
                  arrays%ImW1, arrays%ReW2, arrays%ImW2, arrays%ReW3,           &
                  arrays%ImW3, model_args%zcos, model_args%eta,                 &
@@ -444,7 +444,7 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
         else
             call lag_freq(nex, arrays%earx, config%nf, arrays%fix,             &
                  config%flo, config%fhi, config%Emin,                          &
-                 config%Emax, nlp, arrays%contx, absorbx, tauso,               &
+                 config%Emax, model_args%nlp, arrays%contx, absorbx, tauso,    &
                  gso, arrays%ReW0, arrays%ImW0, arrays%ReW1,                   &
                  arrays%ImW1, arrays%ReW2, arrays%ImW2, arrays%ReW3,           &
                  arrays%ImW3, model_args%h, model_args%zcos,                   &
@@ -453,9 +453,9 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
                  model_args%DelAB, config%ionvar, arrays%ReGbar,               &
                  arrays%ImGbar)
         end if
-    else if (nlp .gt. 1 .and. model_args%beta_p .eq. 0.0_wp) then
+    else if (model_args%nlp .gt. 1 .and. model_args%beta_p .eq. 0.0_wp) then
         call rawG(nex, arrays%earx, config%nf, config%flo,                     &
-             config%fhi, nlp, arrays%contx, absorbx, tauso,                    &
+             config%fhi, model_args%nlp, arrays%contx, absorbx, tauso,         &
              gso, arrays%ReW0, arrays%ImW0, arrays%ReW1, arrays%ImW1,          &
              arrays%ReW2, arrays%ImW2, arrays%ReW3, arrays%ImW3,               &
              model_args%zcos, model_args%eta, model_args%boost,                &
@@ -496,7 +496,7 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
         ! parameters
         ! note: this must be done by rawG for two incoherent lamp posts, hence
         ! the skip below
-        if (nlp == 1 .or. model_args%beta_p .ne. 0.0_wp) then
+        if (model_args%nlp == 1 .or. model_args%beta_p .ne. 0.0_wp) then
             if (is_ref_folded(model_args%ReIm)) then
                 call propercross(nex, config%nf, arrays%earx,                  &
                      arrays%ReSrawa, arrays%ImSrawa, arrays%ReGrawa,           &
@@ -596,7 +596,7 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
     if (config%verbose .gt. 1 .and. abs(model_args%ReIm) .gt. 0 .and. model_args%ReIm .lt. 7) then
         if (config%DC .eq. 0 .and. model_args%beta_p .eq. 0) then
            call write_components(ne, ear, nex, arrays%earx, config%nf,         &
-                config%flo, config%fhi, nlp, arrays%contx,                     &
+                config%flo, config%fhi, model_args%nlp, arrays%contx,                     &
                 absorbx, tauso, gso, arrays%ReW0, arrays%ImW0,                 &
                 arrays%ReW1, arrays%ImW1, arrays%ReW2, arrays%ImW2,            &
                 arrays%ReW3, arrays%ImW3, model_args%h,                        &

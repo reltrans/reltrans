@@ -19,7 +19,7 @@ module reltrans_version_mod
 end module reltrans_version_mod
 
 include 'subroutines/header.h'
-          
+
 !-----------------------------------------------------------------------
 subroutine tdreltransDCp(ear, ne, param, ifl, photar)
   use rtconstants, only: wp
@@ -28,7 +28,7 @@ subroutine tdreltransDCp(ear, ne, param, ifl, photar)
   integer :: ne, ifl, Cp, dset
   real(wp) :: ear(0:ne), param(21), photar(ne), par(32)
 ! Settings
-  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter     
+  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter
   dset = 0   !dset=0 means distance is not set, logxi set instead
 ! Transfer to general parameter array
   par(1)  = param(1)         !h1
@@ -64,10 +64,62 @@ subroutine tdreltransDCp(ear, ne, param, ifl, photar)
   par(31) = 1.0_wp           !Anorm
   par(32) = param(21)        !telescope response
 ! Call general code
-  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)  
+  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)
   return
 end subroutine tdreltransDCp
 !-----------------------------------------------------------------------
+
+!-----------------------------------------------------------------------
+subroutine fbreltransWIp(ear, ne, param, ifl, photar)
+  !> This is Fergus's (fb) reltrans WIp (work in progress) model. It will
+  !> eventually become the ring-like model.
+  use rtconstants, only: wp
+  implicit none
+  integer, parameter :: corona_config = -1 ! Use ring-like corona.
+  integer :: ne, ifl, Cp, dset
+  real(wp) :: ear(0:ne), param(22), photar(ne), par(32)
+! Settings
+  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter
+  dset = 0   !dset=0 means distance is not set, logxi set instead
+! Transfer to general parameter array
+  par(1)  = param(1)         !r offset of the ring
+  par(2)  = param(2)         !inclination angle of the ring
+  par(3)  = param(3)         !a
+  par(4)  = param(4)         !inc
+  par(5)  = param(5)         !rin
+  par(6)  = param(6)         !rout
+  par(7)  = param(7)         !zcos
+  par(8)  = param(8)         !Gamma
+  par(9)  = param(9)         !logxi
+  par(10) = param(10)        !Afe
+  par(11) = param(11)        !lognep
+  par(12) = param(12)        !kTe
+  par(13) = 0_wp             ! not used
+  par(14) = 0_wp             ! not used
+  par(15) = 0_wp             ! not used
+  par(16) = param(13)        !Nh
+  par(17) = param(14)        !boost
+  par(18) = 1_wp             !qboost
+  par(19) = param(15)        !Mass
+  par(20) = 0_wp             ! not used
+  par(21) = 0_wp             ! not used
+  par(22) = 0_wp             ! not used
+  par(23) = param(16)        !floHz
+  par(24) = param(17)        !fhiHz
+  par(25) = param(18)        !ReIm
+  par(26) = param(19)        !DelA
+  par(27) = param(20)        !DelAB
+  par(28) = param(21)        !g
+  par(29) = 0_wp             ! not used
+  par(30) = 0_wp             ! not used
+  par(31) = 1_wp             !Anorm
+  par(32) = param(22)        !telescope response
+! Call general code
+  call genreltrans(Cp, dset, corona_config, ear, ne, par, ifl, photar)
+  return
+end subroutine fbreltransWIp
+!-----------------------------------------------------------------------
+
 
 !-----------------------------------------------------------------------
 subroutine tdreltransPL(ear, ne, param, ifl, photar)
@@ -77,7 +129,7 @@ subroutine tdreltransPL(ear, ne, param, ifl, photar)
   integer :: ne, ifl, Cp, dset
   real(wp) :: ear(0:ne), param(20), photar(ne), par(32)
 ! Settings
-  Cp   = -1   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter    
+  Cp   = -1   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter
   dset = 0   !dset=0 means distance is not set, logxi set instead
 ! Transfer to general parameter array
   par(1)  = param(1)         !h1
@@ -113,7 +165,7 @@ subroutine tdreltransPL(ear, ne, param, ifl, photar)
   par(31) = 1.0_wp           !Anorm
   par(32) = param(20)        !telescope response
 ! Call general code
-  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)  
+  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)
   return
 end subroutine tdreltransPL
 !-----------------------------------------------------------------------
@@ -122,11 +174,11 @@ end subroutine tdreltransPL
 subroutine tdreltransDbl(ear, ne, param, ifl, photar)
   use rtconstants, only: wp
   implicit none
-  integer, parameter :: nlp = 2 !use a double lamp post 
+  integer, parameter :: nlp = 2 !use a double lamp post
   integer :: ne, ifl, Cp, dset
   real(wp) :: ear(0:ne), param(27), photar(ne), par(32)
 !Settings
-  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter     
+  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter
   dset = 0   !dset=0 means distance is not set, logxi set instead
 ! Transfer to general parameter array REDO THIS PROPERLY -- EDIT GENRELTRANS AND SET_PARAM FIRST
   par(1)  = param(1)         !h1
@@ -142,7 +194,7 @@ subroutine tdreltransDbl(ear, ne, param, ifl, photar)
   par(11) = param(11)        !lognep
   par(12) = param(12)        !kTe
   par(13) = param(13)        !eta_0
-  par(14) = param(14)        !eta 
+  par(14) = param(14)        !eta
   par(15) = param(15)        !beta_p
   par(16) = param(16)        !Nh
   par(17) = param(17)        !boost
@@ -162,7 +214,7 @@ subroutine tdreltransDbl(ear, ne, param, ifl, photar)
   par(31) = 1.0_wp           !Anorm
   par(32) = param(27)        !resp
 ! Call general code
-  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)  
+  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)
   return
 end subroutine tdreltransDbl
 !-----------------------------------------------------------------------
@@ -177,7 +229,7 @@ subroutine tdrtdist(ear, ne, param, ifl, photar)
   real(wp) :: ear(0:ne), param(25), photar(ne), par(32)
   real(wp)    :: honr,pi,cosi,cos0
 ! Settings
-  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter     
+  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter
   dset = 1   !dset=1 means distance is set, logxi is calculated internally
 ! Transfer to general parameter array
   par(1)  = param(1)         !h1
@@ -225,9 +277,9 @@ subroutine tdrtdist(ear, ne, param, ifl, photar)
      write(*,*)"leading to crash and seg fault. Better to set hard max on inc, incmax"
      write(*,*)"and set honr_max to cos(incmax)/sqrt(1-cos^2(incmax))."
   else
-     call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)  
+     call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)
   end if
-  
+
   return
 end subroutine tdrtdist
 !-----------------------------------------------------------------------
@@ -255,7 +307,7 @@ subroutine simrtdbl(ear, ne, param, ifl, photar)
   real(wp) E1,E2,frac
   character (len=200) command,flxlagfile,phalagfile,rsplagfile,lagfile,root
 ! Settings
-  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter     
+  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter
   dset = 0   !dset=1 means distance is set, logxi is calculated internally
 ! Transfer to general parameter array
   par(1)  = param(1)         !h1
@@ -292,33 +344,33 @@ subroutine simrtdbl(ear, ne, param, ifl, photar)
   Texp    = param(26)        !Texp (s)
   pow     = param(27)        !power in [rms/mean]^2/Hz units (alpha(nu))
   par(32) = param(28)        !telescope response
-  
+
   flo = par(23)
   fhi = par(24)
   fc  = 0.5_wp * ( fhi + flo )
-  
+
 ! Get `folded' lags
   par(25) = 6.0_wp !ReIm
-  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)  
+  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)
   do i = 1,ne
      lag(i) = photar(i) / ( ear(i) - ear(i-1) )
   end do
-  
+
 ! Set internal energy grid
   do i = 0, nex
      earx(i) = Emin * (Emax/Emin)**(real(i, wp)/real(nex, wp))
   end do
-  
+
 ! Calculate real and imaginary parts on the fine energy grid
   par(25) = 1.0_wp !ReIm
-  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, rephotarx)  
+  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, rephotarx)
   par(25) = 2.0_wp !ReIm
-  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, imphotarx)  
+  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, imphotarx)
 ! Get DC component
   par(23) = 0.0_wp !floHz
   par(24) = 0.0_wp !fhiHz
   par(25) = 1.0_wp !ReIm
-  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, photarx)  
+  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, photarx)
 
 ! Read in background array
   if( needbkg )then
@@ -347,7 +399,7 @@ subroutine simrtdbl(ear, ne, param, ifl, photar)
      end do
      E = 0.5_wp * ( ear(j) + ear(j-1) )
   end do
-  
+
 ! Calculate reference band power (in units of *absolute rms^2*)
   Pr = pow * getcountrate(Elo,Ehi,nex,earx,rephotarx)
 ! Calculate reference band Poisson noise (in *absolutem rms^2)
@@ -355,9 +407,9 @@ subroutine simrtdbl(ear, ne, param, ifl, photar)
   Prnoise = 2.0_wp * ( br + mur )
   write(*,*)"br,mur=",br,mur
   write(*,*)"Pr (fractional rms)^2/Hz",Pr/mur**2
-  
+
 ! Open file to write the lag simulation to
-  
+
   write(*,*)"Enter file name of simulation products"
   read(*,'(a)')root
   lagfile =  trim(root) // '.dat'
@@ -369,7 +421,7 @@ subroutine simrtdbl(ear, ne, param, ifl, photar)
   open(xunit,file=flxlagfile)
   call ftgiou(unit,status)
   open(unit,file=lagfile)
-  
+
 ! Loop through energy bins
   write(unit,*)"skip on"
   write(unit,*)"read serr 1 2"
@@ -381,7 +433,7 @@ subroutine simrtdbl(ear, ne, param, ifl, photar)
      ReG = getcountrate(ear(i-1),ear(i),nex,earx,rephotarx)
      ImG = getcountrate(ear(i-1),ear(i),nex,earx,imphotarx)
      G2  = pow**2 * ( ReG**2 + ImG**2 )
-     ! Can finally calculate error     
+     ! Can finally calculate error
      dlag(i) = 1.0_wp + Prnoise/Pr
      dlag(i) = dlag(i) * ( G2*(1.0_wp-gammac2) + Psnoise*Pr )
      dlag(i) = dlag(i) / ( gammac2*G2 )
@@ -398,14 +450,14 @@ subroutine simrtdbl(ear, ne, param, ifl, photar)
   call ftfiou(unit,status)
   close(xunit)
   call ftfiou(xunit,status)
- 
+
   command = 'flx2xsp ' // trim(flxlagfile) // ' ' // trim(phalagfile)
   command = trim(command) // ' ' // trim(rsplagfile)
   write(*,*)"-----------------------------------------------"
   write(*,*)"Outputs: ",trim(lagfile),', ',trim(flxlagfile)
   write(*,*)"command: ",trim(command)
   write(*,*)"-----------------------------------------------"
- 
+
   return
 end subroutine simrtdbl
 !-----------------------------------------------------------------------
@@ -432,7 +484,7 @@ subroutine simrtdist(ear, ne, param, ifl, photar)
   real(wp) E1,E2,frac
   character (len=200) command,flxlagfile,phalagfile,rsplagfile,lagfile,root
 ! Settings
-  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter     
+  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter
   dset = 1   !dset=1 means distance is set, logxi is calculated internally
 ! Transfer to general parameter array
   par(1)  = param(1)         !h1
@@ -469,33 +521,33 @@ subroutine simrtdist(ear, ne, param, ifl, photar)
   Texp    = param(25)        !Texp (s)
   pow     = param(26)        !power in [rms/mean]^2/Hz units (alpha(nu))
   par(32) = param(27)        !telescope response
-  
+
   flo = par(23)
   fhi = par(24)
   fc  = 0.5_wp * ( fhi + flo )
-  
+
 ! Get `folded' lags
   par(25) = 6.0_wp !ReIm
-  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)  
+  call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)
   do i = 1,ne
      lag(i) = photar(i) / ( ear(i) - ear(i-1) )
   end do
-  
+
 ! Set internal energy grid
   do i = 0, nex
      earx(i) = Emin * (Emax/Emin)**(real(i, wp)/real(nex, wp))
   end do
-  
+
 ! Calculate real and imaginary parts on the fine energy grid
   par(25) = 1.0_wp !ReIm
-  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, rephotarx)  
+  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, rephotarx)
   par(25) = 2.0_wp !ReIm
-  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, imphotarx)  
+  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, imphotarx)
 ! Get DC component
   par(23) = 0.0_wp !floHz
   par(24) = 0.0_wp !fhiHz
   par(25) = 1.0_wp !ReIm
-  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, photarx)  
+  call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, photarx)
 
 ! Read in background array
   if( needbkg )then
@@ -524,7 +576,7 @@ subroutine simrtdist(ear, ne, param, ifl, photar)
      end do
      E = 0.5_wp * ( ear(j) + ear(j-1) )
   end do
-  
+
 ! Calculate reference band power (in units of *absolute rms^2*)
   Pr = pow * getcountrate(Elo,Ehi,nex,earx,rephotarx)
 ! Calculate reference band Poisson noise (in *absolutem rms^2)
@@ -532,7 +584,7 @@ subroutine simrtdist(ear, ne, param, ifl, photar)
   Prnoise = 2.0_wp * ( br + mur )
   write(*,*)"br,mur=",br,mur
   write(*,*)"Pr (fractional rms)^2/Hz",Pr/mur**2
-  
+
 ! Open file to write the lag simulation to
   write(*,*)"The simulation products have the root name reltrans_sim"
   write(*,*)"(change the name of the products if you do not want to overwrite them with the next simulation)"
@@ -546,7 +598,7 @@ subroutine simrtdist(ear, ne, param, ifl, photar)
   open(xunit,file=flxlagfile)
   call ftgiou(unit,status)
   open(unit,file=lagfile)
-  
+
 ! Loop through energy bins
   write(unit,*)"skip on"
   write(unit,*)"read serr 1 2"
@@ -558,7 +610,7 @@ subroutine simrtdist(ear, ne, param, ifl, photar)
      ReG = getcountrate(ear(i-1),ear(i),nex,earx,rephotarx)
      ImG = getcountrate(ear(i-1),ear(i),nex,earx,imphotarx)
      G2  = pow**2 * ( ReG**2 + ImG**2 )
-     ! Can finally calculate error     
+     ! Can finally calculate error
      dlag(i) = 1.0_wp + Prnoise/Pr
      dlag(i) = dlag(i) * ( G2*(1.0_wp-gammac2) + Psnoise*Pr )
      dlag(i) = dlag(i) / ( gammac2*G2 )
@@ -575,14 +627,14 @@ subroutine simrtdist(ear, ne, param, ifl, photar)
   call ftfiou(unit,status)
   close(xunit)
   call ftfiou(xunit,status)
- 
+
   command = 'flx2xsp ' // trim(flxlagfile) // ' ' // trim(phalagfile)
   command = trim(command) // ' ' // trim(rsplagfile)
   write(*,*)"-----------------------------------------------"
   write(*,*)"Outputs: ",trim(lagfile),', ',trim(flxlagfile)
   write(*,*)"command: ",trim(command)
   write(*,*)"-----------------------------------------------"
- 
+
   return
 end subroutine simrtdist
 !-----------------------------------------------------------------------
@@ -642,7 +694,7 @@ subroutine simrelt_extra(ear, ne, param, ifl, photar, br, mur, variability)
   call reset_instrument_files()
 
 ! Settings
-  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter     
+  Cp   = 2   !|Cp|=2 means nthcomp, Cp>1 means there is a density parameter
   dset = 0   !dset=1 means distance is set, logxi is calculated internally
   nlp = 1    !this model simulates reltransDCp, so only 1 lamppost
 ! Transfer to general parameter array
@@ -680,23 +732,23 @@ subroutine simrelt_extra(ear, ne, param, ifl, photar, br, mur, variability)
   Texp    = param(22)        !Texp (s)
   pow     = param(23)        !power in [rms/mean]^2/Hz units (alpha(nu))
   par(32) = param(24)        !telescope response
- 
+
   flo = param(15)
   fhi = param(16)
   fc  = 0.5_wp * ( fhi + flo )
-  
+
 ! Get `folded' lags
   par(25) = 6.0_wp !ReIm
   call genreltrans(Cp, dset, nlp, ear, ne, par, ifl, photar)
   do i = 1,ne
      lag(i) = photar(i) / ( ear(i) - ear(i-1) )
   end do
-  
+
 ! Set internal energy grid
   do i = 0, nex
      earx(i) = Emin * (Emax/Emin)**(real(i, wp)/real(nex, wp))
   end do
-  
+
 ! Calculate real and imaginary parts on the fine energy grid
   par(25) = 1.0_wp !ReIm
   call genreltrans(Cp, dset, nlp, earx, nex, par, ifl, rephotarx)
@@ -735,7 +787,7 @@ subroutine simrelt_extra(ear, ne, param, ifl, photar, br, mur, variability)
      end do
      E = 0.5_wp * ( ear(j) + ear(j-1) )
   end do
-  
+
 ! Calculate reference band power (in units of *absolute rms^2*)
   Pr = pow * getcountrate(Elo,Ehi,nex,earx,rephotarx)
 ! Calculate reference band Poisson noise (in *absolutem rms^2)
@@ -744,7 +796,7 @@ subroutine simrelt_extra(ear, ne, param, ifl, photar, br, mur, variability)
   write(*,*)"br,mur=",br,mur
   variability = Pr/mur**2
   write(*,*)"Pr (fractional rms)^2/Hz", variability
-  
+
 ! open file to write the lag simulation to
   root = 'test'
   lagfile =  'sim_' // trim(root) // '.dat'
@@ -773,7 +825,7 @@ subroutine simrelt_extra(ear, ne, param, ifl, photar, br, mur, variability)
      ReG = getcountrate(ear(i-1),ear(i),nex,earx,rephotarx)
      ImG = getcountrate(ear(i-1),ear(i),nex,earx,imphotarx)
      G2  = pow**2 * ( ReG**2 + ImG**2 )
-     ! Can finally calculate error     
+     ! Can finally calculate error
      dlag(i) = 1.0_wp + Prnoise/Pr
      dlag(i) = dlag(i) * ( G2*(1.0_wp-gammac2) + Psnoise*Pr )
      dlag(i) = dlag(i) / ( gammac2*G2 )
@@ -801,7 +853,7 @@ subroutine simrelt_extra(ear, ne, param, ifl, photar, br, mur, variability)
   write(*,*)"Outputs: ",trim(lagfile),', ',trim(flxlagfile)
   write(*,*)"command: ",trim(command)
   write(*,*)"-----------------------------------------------"
- 
+
   return
 end subroutine simrelt_extra
 !-----------------------------------------------------------------------
