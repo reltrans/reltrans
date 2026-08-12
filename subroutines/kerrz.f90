@@ -9,6 +9,18 @@ module kerrz
     ! used to do.
     real(wp), parameter :: R_AT_INFINITY = 1.0e5_wp
 
+    ! This is a singleton that represents the thread pool that can be used to
+    ! parallelise kerrz specific operations.
+    type(krz_ThreadPool) :: kerrz_thread_pool
+
+    ! This is the emissivity cache that holds the last calculated emissivity
+    ! profile.
+    ! TODO: move this to where kerrz_metric lives
+    type(krz_EmissivityCache) :: kerrz_cache
+
+    ! This is used to track whether the threads have been initialised or not.
+    logical :: kerrz_ready = .false.
+
     type :: LamppostContinuum
         ! This is |∂cosδ / ∂cosθ|, the lensing factor.
         real(wp) :: lensing_factor
@@ -22,6 +34,30 @@ module kerrz
     end type LamppostContinuum
 
 contains
+
+    subroutine kerrz_init_threads()
+        ! Need a dummy metric to setup the emissivity cache.
+        type(krz_KerrMetric) :: kerr_metric
+        !> Initialise the kerrz thread pool for parallel computations.
+        if (kerrz_ready) then
+            return
+        end if
+        ! The _8 means this is an INTEGER 8 literal in Fortran.
+        if (krz_ThreadPool_init(kerrz_thread_pool, 0_8)                        &
+            .ne. KRZ_RETCODE_SUCCESS) then
+            write (*,*) "Failed to initialise thread pool"
+            stop 1
+        end if
+
+        kerr_metric = krz_KerrMetric_init(1.0d0, 0.998d0)
+        if (krz_EmissivityCache_init(kerrz_cache, 1000000_8)                    &
+            .ne. KRZ_RETCODE_SUCCESS) then
+            write (*,*) "Failed to initialise emissivity cache"
+            stop 1
+        end if
+
+        kerrz_ready = .true.
+    end subroutine kerrz_init_threads
 
     type(krz_TraceResult) function trace_impact_parameters(metric, mu_obs,     &
         alpha, beta, distance) result(res)
@@ -99,6 +135,35 @@ contains
             time = continuum%res%x_final%t, alpha = continuum%alpha,           &
             beta = -continuum%beta)
     end function trace_lensing
+
+    subroutine stage_ring_emissivity(kerr_metric, radius, theta)
+        !> Calculate the emissivity profile for a ring-like corona with a
+        !> particular height and radius.
+        real(wp), intent(in) :: radius, theta
+        type(krz_KerrMetric), intent(in) :: kerr_metric
+        real(wp) :: height, offset
+        type(krz_RingCorona) :: corona
+        height = radius * cos(theta)
+        offset = radius * sin(theta)
+        print *, "M: ", kerr_metric%M, "a: ", kerr_metric%a
+        print *, "height: ", height, "radius: ", offset
+        corona = krz_RingCorona(height, offset, 1.0_wp)
+        if (krz_emissivity_ring(kerrz_thread_pool, kerrz_cache, kerr_metric,   &
+            corona) .ne. KRZ_RETCODE_SUCCESS) then
+            write (*,*) "Failed to calculate emissivity profile."
+            stop 1
+        end if
+        print *, "Success"
+    end subroutine stage_ring_emissivity
+
+    real(wp) function emissivity_at(r) result (em)
+        !> Interpolate from the emissivity cache the emissivity profile at a
+        !> particular radius on the accretion disc.
+        real(wp), intent(in) :: r
+        type(krz_EmissivityTrace) :: trace
+        trace = krz_interpolate_emissivity(kerrz_cache, r, 0.0_wp)
+        em = trace%em
+    end function emissivity_at
 
     ! These subroutines are defined for the test suite:
     subroutine test_kerrz_trace(spin, mu_obs, alpha, beta, t, r, theta, phi)   &

@@ -285,6 +285,7 @@ subroutine genreltrans(Cp, dset, corona_config, ear, ne, param, ifl, photar)
     use telematrix2
     use rtconstants
     use xspec_interface
+    use kerrz, only: kerrz_init_threads
     implicit none
     ! Args:
     integer, intent(inout) :: ifl
@@ -344,6 +345,15 @@ subroutine genreltrans(Cp, dset, corona_config, ear, ne, param, ifl, photar)
         ! Zero all of the saved parameters on the first call.
         paramsave = 0.0_wp
         spinsav = -2.0_wp !this is needed to force the run of the GRtrace routine
+
+        ! If we're computing the ring-like model on the fly, initialise the
+        ! kerrz threads.
+        if (model_args%ring_like) then
+            call kerrz_init_threads()
+            ! TODO: remove this later
+            print *, "WARNING: The ring-like model is being actively developed."
+            print *, "With any result or simulation: **do not** trust your eyes!"
+        end if
 
         ! finally, let the people know what they are witnessing!
         call print_header()

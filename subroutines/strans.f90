@@ -131,6 +131,7 @@ contains
         use impulseresponse, only: response_zero_edges, response_allocate
         use m_rtrans
         use raytracing, only: trace_disk_observer, getdcos
+        use kerrz, only: stage_ring_emissivity
         type(t_config), intent(inout) :: config
         type(t_model_arguments), intent(in) :: model_args
         type(t_arrays), intent(inout) :: arrays
@@ -208,6 +209,13 @@ contains
                 real(args%conf%nf, wp))
         end do
         if (args%conf%fhi .lt. tiny(args%conf%fhi)) args%fi(1) = 0.0_wp
+
+        ! Before we sum the impulse components, need to make sure the emissivity
+        ! profile has been calculated.
+        if (args%model%ring_like) then
+            call stage_ring_emissivity(args%model%metric, args%model%ring_r,   &
+                args%model%ring_angle)
+        end if
 
         ! the only arguments that change here are .false., nro, nphi, rn,
         ! domega the first call is for the relativistic version
@@ -335,7 +343,7 @@ subroutine sum_impulse_components(non_relativistic, r_length, phi_length,      &
             rbin = clamp_i(ceiling(log10(re / args%model%rin) /                &
                 args%dlogr), 1, args%conf%xe)
 
-            if (args%conf%ring_like) then
+            if (args%model%ring_like) then
                 call sum_ringlike_corona(i, non_relativistic, r_length,        &
                      re, phie, alpha, beta, taudo, g, domega, gbin, rbin, args)
             else
@@ -366,6 +374,7 @@ subroutine sum_ringlike_corona(i, non_relativistic, r_length,                  &
     use rtconstants, only: pi, wp
     use emissivities
     use impulseresponse, only: time_axis, response
+    use kerrz, only: emissivity_at
     use m_rtrans
     implicit none
 
@@ -388,21 +397,17 @@ subroutine sum_ringlike_corona(i, non_relativistic, r_length,                  &
 
     real(wp) :: tausd, tau, emissivity
 
-    ! this is a fixed number for now, representing the number of bins in azimuth
+    ! The number of bins in coronal ring azimuth to sum over:
+    ! TODO: make this part of the config structure
     integer, parameter :: r_nphi = 50
     real(wp), parameter :: dphi = 2 * pi / real(r_nphi, wp)
     ! index counting which phi bin we are currently considering
     integer :: phi_i
     real(wp) :: phi
 
-    if (args%model%nlp .ne. 1) then
-        print *, "panic: expected only one corona for ring-like corona"
-        error stop 1
-    end if
-
     ! Add to reflection fraction
-    args%frobs(1) = args%frobs(1) + 2.0_wp * g**3 * gsd * cosfac /             &
-        dareafac(re, args%model%a) * domega(i)
+    ! TODO: get kerrz to spit this out
+    args%frobs(1) = 1.0
 
     ! Calculate flux from pixel
     gsd = dglpfacthick(re, args%model%a, args%model%h(1), args%mudisk)
@@ -416,14 +421,23 @@ subroutine sum_ringlike_corona(i, non_relativistic, r_length,                  &
     mue = demang(args%model%a, args%model%muobs, re, alpha, beta)
     mubin = ceiling(mue * real(args%conf%me, wp))
 
-    ! loop over all azmithal bins
+    ! Loop over all azmithal bins. This is in effect looping over the azimuthal
+    ! coordinate of the ring, but is equivalently looping around the azimuthal
+    ! coordinate of the accretion disc.
     do phi_i = 1, r_nphi
         phi = phi_i * dphi
 
-        ! the source to disc time of the current azimuthal bin
-        call get_emissivity_time(re, phi, emissivity, tausd)
-        ! normalise
+        ! TODO: the source to disc time of the current azimuthal bin
+        tausd = 0.0
+        emissivity = emissivity_at(re)
+
+        ! Normalise
         emissivity = emissivity / real(r_nphi, wp)
+
+        ! TODO: for the ring-like corona, the source-to-disc time can be
+        ! deferred to be part of the continuum transfer function. I leave the
+        ! below for now so that I can check whether the rest of the modified
+        ! code is working.
 
         if (non_relativistic) then
             ! TODO: for the non-relativistic case, can likely also consider the

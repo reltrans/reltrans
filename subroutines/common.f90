@@ -49,6 +49,24 @@ module common_types
         ! The cosine angle
         real(wp) :: muobs
 
+        ! Use ring-like coronal model. Should future models get added, this
+        ! could be promoted to an enumeration of some description.
+        logical :: ring_like = .false.
+
+        ! Used only in the ring-like coronal model:
+        ! These obey that the (x, z) coordinates of the ring in the x-z plane
+        ! are:
+        !
+        !     x = ring_r * sin(ring_angle)
+        !     z = ring_r * cos(ring_angle)
+        !
+        ! The radial offset from the black hole origin to a point in the ring
+        ! (rg):
+        real(wp) :: ring_r = 0_wp
+        ! The inclination angle (in radians) off of the spin axis at which the
+        ! ring is opened to.
+        real(wp) :: ring_angle = 0_wp
+
         ! The kerrz metric used during computations.
         type(krz_KerrMetric) :: metric
     end type t_model_arguments
@@ -85,10 +103,6 @@ module common_types
         real(wp) :: rnmax = 300.0_wp, dlogf = 0.09_wp
 
         real(wp) :: DeltaGamma = 0.01_wp
-
-        ! Use ring-like coronal model. Should future models get added, this
-        ! could be promoted to an enumeration of some description.
-        logical :: ring_like = .false.
 
         ! Toggle whether to calculate the impulse response or not. Since the
         ! impulse response is not directly used in calculations, and must be
@@ -148,7 +162,7 @@ contains
       global_config%firstcall = .true.
       call reset_instrument_files()
     end subroutine reset_reltrans
- 
+
     subroutine reset_instrument_files() bind(C, name="reset_instrument_files")
       ! De-allocate any and all instrument files
       use telematrix
@@ -185,10 +199,6 @@ contains
         real(wp), target, intent(in) :: params(32)
         type(t_model_arguments), intent(out) :: args
         integer :: i
-        do i = 1,nlp
-            args%DelAB(i) = params(27 + (i - 1) * nlp)
-            args%g(i) = params(28 + (i - 1) * nlp)
-        end do
         if (dset .eq. 1) then
            args%Dkpc = params(9)
            args%logxi = 0.0_wp
@@ -197,7 +207,27 @@ contains
         end if
         args%h(1) = params(1)
         args%h(2) = params(2)
-        args%nlp = nlp
+
+        ! Set the coronal model:
+        if (nlp == -1) then
+            args%nlp = 1
+            args%ring_like = .true.
+            ! Set the heights to zero to catch bugs, since this paramter wont be
+            ! used in the ring-like model.
+            args%h = 0_wp
+            args%ring_r = params(1)
+            ! Convert to radians:
+            args%ring_angle = params(2) * pi / 180.0_wp
+        else
+            ! Standard n-many lampposts:
+            args%nlp = nlp
+        end if
+
+        do i = 1,args%nlp
+            args%DelAB(i) = params(27 + (i - 1) * args%nlp)
+            args%g(i) = params(28 + (i - 1) * args%nlp)
+        end do
+
         args%a = params(3)
         args%inc = params(4)
         args%muobs = cos(args%inc * pi / 180.0_wp)
@@ -257,15 +287,17 @@ contains
             write(*,*)"Warning! rin<ISCO! Set to ISCO"
             model_args%rin = config%rmin
         end if
-        do i=1,model_args%nlp
-            if (model_args%h(i) .lt. 0.0_wp) then
-                model_args%h(i) = abs(model_args%h(i)) * config%rh
-            end if
-            if (model_args%h(i) .lt. 1.5_wp*config%rh)then
-                write(*,*)"Warning! h<1.5*rh! Set to 1.5*rh"
-                model_args%h(i) = 1.5_wp * config%rh
-            end if
-        end do
+        if (.not. model_args%ring_like) then
+            do i=1,model_args%nlp
+                if (model_args%h(i) .lt. 0.0_wp) then
+                    model_args%h(i) = abs(model_args%h(i)) * config%rh
+                end if
+                if (model_args%h(i) .lt. 1.5_wp*config%rh)then
+                    write(*,*)"Warning! h<1.5*rh! Set to 1.5*rh"
+                    model_args%h(i) = 1.5_wp * config%rh
+                end if
+            end do
+        end if
     end subroutine arguments_check
 
     ! Read in environment variables that configure reltrans
@@ -293,7 +325,7 @@ contains
         idum = get_env_int("SEED_SIM", -2851043)
         ! decide between zone A density profile or constant density profile
         adensity = max(min(get_env_int("A_DENSITY", 0), 1), 0)
-        
+
         ! this is from xillver_tables, sets the paths where the tables are read
         ! from
         path_tables = get_env_char("RELTRANS_TABLES", './')
@@ -312,7 +344,7 @@ contains
         endif
         write(*,*) 'VERBOSE is ', config%verbose
         write(*,*) 'REFVAR is ', config%refvar
-        write(*,*) 'IONVAR is ', config%ionvar 
+        write(*,*) 'IONVAR is ', config%ionvar
         write(*,*)"----------------------------------------------------"
 
       end subroutine read_environment_variables
@@ -363,7 +395,7 @@ contains
         real(wp) :: fhicheck, flocheck
 
         fhicheck = fhisave /(4.92695275718945e-06_wp * model_args%Mass)
-        flocheck = flosave /(4.92695275718945e-06_wp * model_args%Mass)            
+        flocheck = flosave /(4.92695275718945e-06_wp * model_args%Mass)
 
         if ( abs(1.0_wp - model_args%floHz/flocheck) .gt. dtol ) then
             needs_allocating = .true.
@@ -385,7 +417,7 @@ contains
                     *(model_args%fhiHz                                         &
                     / model_args%floHz)**(real(i, wp) / real(config%nf, wp))
             end do
-                       
+
             ! reallocate the transfer function arrays
             if (allocated(arrays%ker_W0)) deallocate(arrays%ker_W0)
             allocate(arrays%ker_W0(model_args%nlp,nex,config%nf,config%me,config%xe))
