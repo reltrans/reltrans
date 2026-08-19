@@ -21,10 +21,10 @@
 !> contx = contx / Icomp
 !> The divide by xi and by ne/1e15
 !> contx = contx / (10**(logxi + logne - 15))
-      
       use rtconstants, only: wp
       use gr_continuum
       use xspec_interface, only: nthcomp
+      use gr_continuum, only: gso
       implicit none
       integer, intent(in)           :: nex, Cp
       real(wp) , intent(in)           :: earx(0:nex), Cutoff_s, Cutoff_obs
@@ -71,7 +71,7 @@
          !have a flux of 1 (or norm within xspec) at 1keV. We need to undo that
          !catastrophic monstrosity.
          
-!The continuum needs to be renormalised according to the illuminating flux that was considered in xillver 
+!The continuum needs to be renormalised according to the illuminating flux that was considered in xillver
 !Plus we divide by a factor that depends on ionisation and density to agree with the first versions of reltrans
          do i = 1, nex
             E   = 0.5_wp * ( earx(i) + earx(i-1) )
@@ -103,4 +103,3 @@
          
       return
     end subroutine getcont
-!-----------------------------------------------------------------------
