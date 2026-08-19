@@ -80,6 +80,12 @@ end module m_rtrans
 module m_traces
     use rtconstants, only: pi, wp
     use common_types, only: t_config, t_model_arguments, t_arrays
+    use m_rtrans
+    use raytracing, only: trace_disk_observer, getdcos, getlens
+    use rtconstants, only: pi
+    use kerrz, only: stage_ring_emissivity, krz_ContinuumRingPoint,            &
+        ring_continuum_at, stage_ring_continuum
+    use ring_corona, only: ring_nphi, ring_weight
     implicit none
     private
     public :: calculate_continuum_traces, calculate_disc_traces
@@ -90,21 +96,57 @@ contains
         use radial_grids, only: pnorm
         use gr_continuum, only: gso, lens, tauso, cosdelta_obs
         use raytracing, only: getlens
+        ! TODO: make observed_bolometric_flux a cache variable of some kind
+        use ring_corona, only: ring_nphi, ring_weight, observed_bolometric_flux
         type(t_model_arguments), intent(in) :: model_args
         integer, intent(in) :: dset
 
-        integer :: m
-        real(wp) :: ang_fac
+        type(krz_ContinuumRingPoint) :: direct
+
+        integer :: m, phi_i
+        real(wp) :: ang_fac, phi
         ! functions
         real(wp) :: dgsofac, pnormer, pfunc_raw
 
-        ! Lamppost to observer: energy shift, lensing factor and travel time
-        do m = 1, model_args%nlp
-            gso(m) = dgsofac(model_args%a, model_args%h(m))
-            call getlens(model_args%metric, model_args%h(m),                   &
-                model_args%muobs, lens(m), tauso(m), cosdelta_obs(m))
-            if (tauso(m) .ne. tauso(m)) stop "tauso is NaN"
-        end do
+        if (model_args%ring_like) then
+            call stage_ring_continuum(model_args%metric, model_args%muobs,     &
+                model_args%ring_r, model_args%ring_angle)
+            ! Average the g_so. This is done because so many parts of the code
+            ! expect there to be a single unique g_so, for e.g. determining the
+            ! xilimits. This is technically a big oversimplification, especially
+            ! for timing quantities, but it's a start.
+            !
+            ! We also need to calculate the bolometric flux of the observed
+            ! spectrum for the reflection fraction calculation. This can be done
+            ! at the same time, and used as the denominator against the
+            ! reflected flux later.
+            !
+            ! After this, lens(1) stores the average lensing factor.
+            !             gso(1) stores the average energyshift.
+            !             tauso(1) stores the average source-to-observer time.
+            observed_bolometric_flux = 0.0
+            lens(1) = 0.0
+            gso(1) = 0.0
+            tauso(1) = 0.0
+            do phi_i = 1, ring_nphi
+                phi = 2 * pi * phi_i * ring_weight
+                direct = ring_continuum_at(phi)
+                observed_bolometric_flux = observed_bolometric_flux +          &
+                    direct%dcosd_dcosth * direct%energyshift * ring_weight
+                lens(1) = lens(1) + direct%dcosd_dcosth * ring_weight
+                gso(1) = gso(1) + direct%energyshift * ring_weight
+                tauso(1) = tauso(1) + direct%delta_t * ring_weight
+            end do
+
+        else
+            ! Lamppost to observer: energy shift, lensing factor and travel time
+            do m = 1, model_args%nlp
+                gso(m) = dgsofac(model_args%a, model_args%h(m))
+                call getlens(model_args%metric, model_args%h(m),               &
+                    model_args%muobs, lens(m), tauso(m), cosdelta_obs(m))
+                if (tauso(m) .ne. tauso(m)) stop "tauso is NaN"
+            end do
+        endif
 
         ! Set continuum normalisations depending on model flavour
         if (dset .eq. 0) then
@@ -124,6 +166,7 @@ contains
 
     subroutine calculate_disc_traces(config, model_args, arrays, d, ne, frobs, &
         frrel)
+        use ring_corona, only: observed_bolometric_flux
         use dyn_gr, only: rlp, cosd, dcosdr, ndelta, npts, tlp
         use radial_grids, only: dfer_arr
         use gr_continuum, only: lens
@@ -132,6 +175,7 @@ contains
         use m_rtrans
         use raytracing, only: trace_disk_observer, getdcos
         use kerrz, only: stage_ring_emissivity
+        use ring_corona, only: observed_bolometric_flux
         type(t_config), intent(inout) :: config
         type(t_model_arguments), intent(in) :: model_args
         type(t_arrays), intent(inout) :: arrays
@@ -198,9 +242,16 @@ contains
             mudsav = args%mudisk
         end if
 
-        ! Lamppost to disc: dcos/dr and time lags vs r
-        call getdcos(args%model%metric, args%model%h, ndelta, args%model%nlp,  &
-            args%model%rout, npts, rlp, dcosdr, tlp, cosd, cosdout)
+        if (args%model%ring_like) then
+            ! Calculate the disc illumination for the ring-like corona:
+            call stage_ring_emissivity(args%model%metric, args%model%ring_r,   &
+                 args%model%ring_angle)
+        else
+            ! Calculate dcos/dr and time lags vs r for the lamppost model:
+            call getdcos(args%model%metric, args%model%h, ndelta,              &
+                args%model%nlp, args%model%rout, npts, rlp, dcosdr, tlp, cosd, &
+                cosdout)
+        end if
 
         ! Set frequency array
         do fbin = 1, args%conf%nf
@@ -210,13 +261,6 @@ contains
         end do
         if (args%conf%fhi .lt. tiny(args%conf%fhi)) args%fi(1) = 0.0_wp
 
-        ! Before we sum the impulse components, need to make sure the emissivity
-        ! profile has been calculated.
-        if (args%model%ring_like) then
-            call stage_ring_emissivity(args%model%metric, args%model%ring_r,   &
-                args%model%ring_angle)
-        end if
-
         ! the only arguments that change here are .false., nro, nphi, rn,
         ! domega the first call is for the relativistic version
         call sum_impulse_components(.false., args%conf%nro, args%conf%nphi,    &
@@ -225,15 +269,22 @@ contains
         call sum_impulse_components(.true., args%conf%nron, args%conf%nphin,   &
             rnn, domegan, args)
 
-        do m = 1, args%model%nlp
-            ! Finish calculation of observer's reflection fraction (`lens`
-            ! already includes the angular emissivity factor)
-            args%frobs(m) = args%frobs(m) / dgsofac(args%model%a,              &
-                args%model%h(m)) / lens(m)
-            ! Calculate the relxill reflection fraction for one column
-            frrel(m) = sysfref(args%model%rin, rlp(:, m), cosd(:, m), ndelta,  &
-                cosdout(m))
-        end do
+        if (args%model%ring_like) then
+            ! This is now the ratio of reflected / observed
+            ! `frobs(1)` is set in `sum_impulse_components` ->
+            ! `sum_ringlike_corona`
+            args%frobs(1) = args%frobs(1) / observed_bolometric_flux
+        else
+            do m = 1, args%model%nlp
+                ! Finish calculation of observer's reflection fraction (`lens`
+                ! already includes the angular emissivity factor)
+                args%frobs(m) = args%frobs(m) / dgsofac(args%model%a,              &
+                    args%model%h(m)) / lens(m)
+                ! Calculate the relxill reflection fraction for one column
+                frrel(m) = sysfref(args%model%rin, rlp(:, m), cosd(:, m), ndelta,  &
+                    cosdout(m))
+            end do
+        end if
 
         if (args%conf%calculate_impulse_response) then
             ! Deal with edge effects
@@ -294,9 +345,6 @@ subroutine sum_impulse_components(non_relativistic, r_length, phi_length,      &
     ! transfer function/convolution kernel in energy (gbin), frequency (fbin),
     ! emission angle (mubin), disk radial
     ! bin (rbin) from the m-th/nl-th lamp post
-
-    ! TODO: for ring-like corona, pre-load the correct time-dependent emissivity
-    ! profile here, before the loop over observer coordinates
 
     disc_seen = .false.
     do ri = 1, r_length
@@ -374,8 +422,9 @@ subroutine sum_ringlike_corona(i, non_relativistic, r_length,                  &
     use rtconstants, only: pi, wp
     use emissivities
     use impulseresponse, only: time_axis, response
-    use kerrz, only: emissivity_at
+    use kerrz, only: krz_EmissivityTrace, emissivity_values_at
     use m_rtrans
+    use ring_corona, only: ring_nphi, ring_weight, ring_em_normalisation
     implicit none
 
     logical, intent(in) :: non_relativistic
@@ -387,30 +436,20 @@ subroutine sum_ringlike_corona(i, non_relativistic, r_length,                  &
     type(t_rtrans_args), intent(inout) :: args
 
     ! functions
-    real(wp) :: dareafac, demang, dglpfacthick
+    real(wp) :: demang
     integer :: clamp_i
 
-    real(wp) :: mue, cosfac
+    real(wp) :: mue
     integer :: gbin_resp, tbin, mubin, fbin
     real(wp) :: gsd, normfac
     complex(wp) :: cexp
 
     real(wp) :: tausd, tau, emissivity
 
-    ! The number of bins in coronal ring azimuth to sum over:
-    ! TODO: make this part of the config structure
-    integer, parameter :: r_nphi = 50
-    real(wp), parameter :: dphi = 2 * pi / real(r_nphi, wp)
     ! index counting which phi bin we are currently considering
     integer :: phi_i
     real(wp) :: phi
-
-    ! Add to reflection fraction
-    ! TODO: get kerrz to spit this out
-    args%frobs(1) = 1.0
-
-    ! Calculate flux from pixel
-    gsd = dglpfacthick(re, args%model%a, args%model%h(1), args%mudisk)
+    type(krz_EmissivityTrace) :: em_values
 
     normfac = (g/(1.0_wp+args%model%zcos))**(2.0_wp+args%model%Gamma)*domega(i)
 
@@ -421,24 +460,35 @@ subroutine sum_ringlike_corona(i, non_relativistic, r_length,                  &
     mue = demang(args%model%a, args%model%muobs, re, alpha, beta)
     mubin = ceiling(mue * real(args%conf%me, wp))
 
-    ! Loop over all azmithal bins. This is in effect looping over the azimuthal
-    ! coordinate of the ring, but is equivalently looping around the azimuthal
-    ! coordinate of the accretion disc.
-    do phi_i = 1, r_nphi
-        phi = phi_i * dphi
+    ! Loop over all azmithal bins of the accretion disc.
+    do phi_i = 1, ring_nphi
+        phi = 2 * pi * phi_i * ring_weight
 
-        ! TODO: the source to disc time of the current azimuthal bin
-        tausd = 0.0
-        emissivity = emissivity_at(re)
+        ! Get the `tausd`, `emissivity` and `g_sd` energyshifts for the
+        ! ring-like corona. The `re` and `phi` here are both coordinates on the
+        ! accretion disc.
+        em_values = emissivity_values_at(re, phi)
+        tausd = em_values%t
+        emissivity = em_values%em * ring_weight * ring_em_normalisation
+        gsd = em_values%g
 
-        ! Normalise
-        emissivity = emissivity / real(r_nphi, wp)
+        ! TODO: remove me once interpolations at the edges of the phi domain are
+        ! fixed.
+        if (emissivity == 0) then
+            cycle
+        end if
+
+        ! Add to reflection fraction:
+        ! This is Ingram et al. 2019 Equation (31), using the emissivity
+        ! expression and multiplying by the gsd factors to ensure the bolometric
+        ! intensity division is correct.
+        args%frobs(1) = args%frobs(1) + 4.0 * g**3 * emissivity *              &
+            gsd**(1 - args%model%Gamma) * domega(i)
 
         ! TODO: for the ring-like corona, the source-to-disc time can be
         ! deferred to be part of the continuum transfer function. I leave the
         ! below for now so that I can check whether the rest of the modified
         ! code is working.
-
         if (non_relativistic) then
             ! TODO: for the non-relativistic case, can likely also consider the
             ! corona to be a lamppost, since the spread of time values will be

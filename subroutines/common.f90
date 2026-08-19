@@ -140,7 +140,19 @@ module common_types
         ! earx: internal energy grid array (0:nex)
         real(wp), allocatable :: earx(:), ear(:), fix(:)
         real(wp), allocatable :: ReGbar(:), ImGbar(:)
+        ! The continuum flux, `contx(num_energy_bins, num_lampposts)`.
         real(wp), allocatable :: contx(:,:)
+
+        ! The continuum fluxes for the ring-like corona,
+        !
+        !     ring_continuums(num_energy_bins, num_azimuthal_points)
+        !
+        ! The ring-like corona stores a different continuum flux for each point
+        ! along the ring. It also uses `contx(:,1)` to store the average, as
+        ! that is still used for `xilimits` and various other ionisation-related
+        ! computations.
+        real(wp), allocatable :: ring_continuums(:,:)
+
         real(wp), allocatable :: contx_int(:)
         ! TRANSFER FUNCTIONS and Cross spectrum dynamic allocation + variables
         complex(wp), dimension(:,:,:,:,:), allocatable :: ker_W0, ker_W1, ker_W2, ker_W3
@@ -371,6 +383,14 @@ contains
         allocate(arrays%contx(nex,model_args%nlp))
         allocate(arrays%contx_int(model_args%nlp))
 
+        if (model_args%ring_like) then
+            if (allocated(arrays%ring_continuums)) then
+                deallocate(arrays%ring_continuums)
+            end if
+            ! TODO: no hard code
+            allocate(arrays%ring_continuums(nex,50))
+        end if
+
         config%dloge = log10(config%Emax / config%Emin) / real(nex, wp)
 
         ! populate the energy array
@@ -478,6 +498,14 @@ contains
 
             if (allocated(arrays%ImG)) deallocate(arrays%ImG)
             allocate(arrays%ImG(nex,config%nf))
+
+            if (model_args%ring_like) then
+                if (allocated(arrays%ring_continuums)) then
+                    deallocate(arrays%ring_continuums)
+                end if
+                ! TODO: no hard code
+                allocate(arrays%ring_continuums(nex,50))
+            end if
         end if
     end subroutine
 end module common_types
