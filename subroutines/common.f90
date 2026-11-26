@@ -49,6 +49,24 @@ module common_types
         ! The cosine angle
         real(wp) :: muobs
 
+        ! Use ring-like coronal model. Should future models get added, this
+        ! could be promoted to an enumeration of some description.
+        logical :: ring_like = .false.
+
+        ! Used only in the ring-like coronal model:
+        ! These obey that the (x, z) coordinates of the ring in the x-z plane
+        ! are:
+        !
+        !     x = ring_r * sin(ring_angle)
+        !     z = ring_r * cos(ring_angle)
+        !
+        ! The radial offset from the black hole origin to a point in the ring
+        ! (rg):
+        real(wp) :: ring_r = 0_wp
+        ! The inclination angle (in radians) off of the spin axis at which the
+        ! ring is opened to.
+        real(wp) :: ring_angle = 0_wp
+
         ! The kerrz metric used during computations.
         type(krz_KerrMetric) :: metric
     end type t_model_arguments
@@ -86,10 +104,6 @@ module common_types
 
         real(wp) :: DeltaGamma = 0.01_wp
 
-        ! Use ring-like coronal model. Should future models get added, this
-        ! could be promoted to an enumeration of some description.
-        logical :: ring_like = .false.
-
         ! Toggle whether to calculate the impulse response or not. Since the
         ! impulse response is not directly used in calculations, and must be
         ! read out in another way, this defaults to false.
@@ -126,7 +140,19 @@ module common_types
         ! earx: internal energy grid array (0:nex)
         real(wp), allocatable :: earx(:), ear(:), fix(:)
         real(wp), allocatable :: ReGbar(:), ImGbar(:)
+        ! The continuum flux, `contx(num_energy_bins, num_lampposts)`.
         real(wp), allocatable :: contx(:,:)
+
+        ! The continuum fluxes for the ring-like corona,
+        !
+        !     ring_continuums(num_energy_bins, num_azimuthal_points)
+        !
+        ! The ring-like corona stores a different continuum flux for each point
+        ! along the ring. It also uses `contx(:,1)` to store the average, as
+        ! that is still used for `xilimits` and various other ionisation-related
+        ! computations.
+        real(wp), allocatable :: ring_continuums(:,:)
+
         real(wp), allocatable :: contx_int(:)
         ! TRANSFER FUNCTIONS and Cross spectrum dynamic allocation + variables
         complex(wp), dimension(:,:,:,:,:), allocatable :: ker_W0, ker_W1, ker_W2, ker_W3
@@ -148,7 +174,7 @@ contains
       global_config%firstcall = .true.
       call reset_instrument_files()
     end subroutine reset_reltrans
- 
+
     subroutine reset_instrument_files() bind(C, name="reset_instrument_files")
       ! De-allocate any and all instrument files
       use telematrix
@@ -185,10 +211,6 @@ contains
         real(wp), target, intent(in) :: params(32)
         type(t_model_arguments), intent(out) :: args
         integer :: i
-        do i = 1,nlp
-            args%DelAB(i) = params(27 + (i - 1) * nlp)
-            args%g(i) = params(28 + (i - 1) * nlp)
-        end do
         if (dset .eq. 1) then
            args%Dkpc = params(9)
            args%logxi = 0.0_wp
@@ -197,7 +219,27 @@ contains
         end if
         args%h(1) = params(1)
         args%h(2) = params(2)
-        args%nlp = nlp
+
+        ! Set the coronal model:
+        if (nlp == -1) then
+            args%nlp = 1
+            args%ring_like = .true.
+            ! Set the heights to zero to catch bugs, since this paramter wont be
+            ! used in the ring-like model.
+            args%h = 0_wp
+            args%ring_r = params(1)
+            ! Convert to radians:
+            args%ring_angle = params(2) * pi / 180.0_wp
+        else
+            ! Standard n-many lampposts:
+            args%nlp = nlp
+        end if
+
+        do i = 1,args%nlp
+            args%DelAB(i) = params(27 + (i - 1) * args%nlp)
+            args%g(i) = params(28 + (i - 1) * args%nlp)
+        end do
+
         args%a = params(3)
         args%inc = params(4)
         args%muobs = cos(args%inc * pi / 180.0_wp)
@@ -257,15 +299,17 @@ contains
             write(*,*)"Warning! rin<ISCO! Set to ISCO"
             model_args%rin = config%rmin
         end if
-        do i=1,model_args%nlp
-            if (model_args%h(i) .lt. 0.0_wp) then
-                model_args%h(i) = abs(model_args%h(i)) * config%rh
-            end if
-            if (model_args%h(i) .lt. 1.5_wp*config%rh)then
-                write(*,*)"Warning! h<1.5*rh! Set to 1.5*rh"
-                model_args%h(i) = 1.5_wp * config%rh
-            end if
-        end do
+        if (.not. model_args%ring_like) then
+            do i=1,model_args%nlp
+                if (model_args%h(i) .lt. 0.0_wp) then
+                    model_args%h(i) = abs(model_args%h(i)) * config%rh
+                end if
+                if (model_args%h(i) .lt. 1.5_wp*config%rh)then
+                    write(*,*)"Warning! h<1.5*rh! Set to 1.5*rh"
+                    model_args%h(i) = 1.5_wp * config%rh
+                end if
+            end do
+        end if
     end subroutine arguments_check
 
     ! Read in environment variables that configure reltrans
@@ -293,7 +337,7 @@ contains
         idum = get_env_int("SEED_SIM", -2851043)
         ! decide between zone A density profile or constant density profile
         adensity = max(min(get_env_int("A_DENSITY", 0), 1), 0)
-        
+
         ! this is from xillver_tables, sets the paths where the tables are read
         ! from
         path_tables = get_env_char("RELTRANS_TABLES", './')
@@ -312,7 +356,7 @@ contains
         endif
         write(*,*) 'VERBOSE is ', config%verbose
         write(*,*) 'REFVAR is ', config%refvar
-        write(*,*) 'IONVAR is ', config%ionvar 
+        write(*,*) 'IONVAR is ', config%ionvar
         write(*,*)"----------------------------------------------------"
 
       end subroutine read_environment_variables
@@ -320,11 +364,11 @@ contains
     ! Initialise all of the configuration fields that can be derived after
     ! `read_environment_variables` has been called, and allocate the arrays
     ! in `arrays`
-    subroutine setup_arrays(config, arrays, nlp)
+    subroutine setup_arrays(config, model_args, arrays)
         use conv_mod, only: nex
         type(t_config), intent(inout) :: config
+        type(t_model_arguments), intent(in) :: model_args
         type(t_arrays), intent(inout) :: arrays
-        integer, intent(in) :: nlp
         integer :: i
 
         if (allocated(arrays%earx  )) deallocate(arrays%earx  )
@@ -336,8 +380,16 @@ contains
 
         if (allocated(arrays%contx    )) deallocate(arrays%contx    )
         if (allocated(arrays%contx_int)) deallocate(arrays%contx_int)
-        allocate(arrays%contx(nex,nlp))
-        allocate(arrays%contx_int(nlp))
+        allocate(arrays%contx(nex,model_args%nlp))
+        allocate(arrays%contx_int(model_args%nlp))
+
+        if (model_args%ring_like) then
+            if (allocated(arrays%ring_continuums)) then
+                deallocate(arrays%ring_continuums)
+            end if
+            ! TODO: no hard code
+            allocate(arrays%ring_continuums(nex,50))
+        end if
 
         config%dloge = log10(config%Emax / config%Emin) / real(nex, wp)
 
@@ -363,7 +415,7 @@ contains
         real(wp) :: fhicheck, flocheck
 
         fhicheck = fhisave /(4.92695275718945e-06_wp * model_args%Mass)
-        flocheck = flosave /(4.92695275718945e-06_wp * model_args%Mass)            
+        flocheck = flosave /(4.92695275718945e-06_wp * model_args%Mass)
 
         if ( abs(1.0_wp - model_args%floHz/flocheck) .gt. dtol ) then
             needs_allocating = .true.
@@ -385,7 +437,7 @@ contains
                     *(model_args%fhiHz                                         &
                     / model_args%floHz)**(real(i, wp) / real(config%nf, wp))
             end do
-                       
+
             ! reallocate the transfer function arrays
             if (allocated(arrays%ker_W0)) deallocate(arrays%ker_W0)
             allocate(arrays%ker_W0(model_args%nlp,nex,config%nf,config%me,config%xe))
@@ -446,6 +498,14 @@ contains
 
             if (allocated(arrays%ImG)) deallocate(arrays%ImG)
             allocate(arrays%ImG(nex,config%nf))
+
+            if (model_args%ring_like) then
+                if (allocated(arrays%ring_continuums)) then
+                    deallocate(arrays%ring_continuums)
+                end if
+                ! TODO: no hard code
+                allocate(arrays%ring_continuums(nex,50))
+            end if
         end if
     end subroutine
 end module common_types
