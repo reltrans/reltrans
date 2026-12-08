@@ -1,0 +1,4 @@
+kerrz-lib>=0.5.0
+foist>=0.1.1
+numpy
+xspectrampoline
