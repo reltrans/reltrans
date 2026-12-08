@@ -1,3 +1,6 @@
+# This are configurable from the command line
+TARGET = $(shell uname)
+FC = gfortran
 BUILD  := build
 ROOTDIR := .
 
@@ -8,6 +11,15 @@ HEADAS_LIB := ${HEADAS}/lib
 HEADAS_INCLUDE := ${HEADAS}/include
 
 VERSION := $(shell cat VERSION)
+
+# Configure the path extensions for shared libraries:
+ifeq ($(TARGET),Linux)
+	SHARED_EXT := so
+else
+ifeq ($(TARGET),Darwin)
+	SHARED_EXT := dylib
+endif
+endif
 
 # A cache directory for static files that should be persistent between `make
 # clean` calls.
@@ -30,11 +42,15 @@ COVERAGE = 0
 # libreltrans is the compiled reltrans library)
 XSPEC_RELTRANS_NAME = xsreltrans
 
-# This are configurable from the command line
-TARGET = $(shell uname)
-FC = gfortran
-
 ALL_RELTRANS_SOURCE_FILES = $(shell find $(ROOTDIR)/subroutines -name '*.f90')
+
+# the path to the reltrans library for the -L linker flag
+LIB_PATH = $(abspath $(BUILD)/lib)
+RELTRANS_SHARED_LIBRARY := $(BUILD)/lib/libreltrans.$(SHARED_EXT)
+
+KERRZ_PATH := $(shell python3 -m kerrz_lib.path)
+LIB_KERRZ = $(KERRZ_PATH)/libkerrz.$(SHARED_EXT)
+KERRZ_F90 = $(KERRZ_PATH)/kerrz.f90
 
 CFLAGS := -fno-omit-frame-pointer
 
@@ -53,7 +69,8 @@ FFLAGS := -cpp -DHAVE_INLINE \
 		  -Wuninitialized -Wline-truncation \
 		  -Wno-compare-reals
 
-LDFLAGS := -lkerrz -Wl,-rpath,'$(abspath $(BUILD)/lib)' -L$(BUILD)/lib \
+LDFLAGS := -lkerrz -L$(KERRZ_PATH) -Wl,-rpath,'$(abspath $(KERRZ_PATH))' \
+	-Wl,-rpath,'$(abspath $(BUILD)/lib)' -L$(BUILD)/lib \
 	-L$(HEADAS_LIB) -lXSFunctions -lXSModel -lfftw3 \
 	$(shell ls -1 $(HEADAS_LIB)/libcfitsio.*$(SHARED_EXT)* | head -n1) \
 	-Wl,-rpath,'$(HEADAS_LIB)'
@@ -103,7 +120,6 @@ ifeq ($(TARGET),Linux)
 	# These flags are only passed to the executables that are not directly part
 	# of the reltrans library.
 	EXE_LDFLAGS := -lmvec
-	SHARED_EXT := so
 	SED_INPLACE = sed -i
 else
 ifeq ($(TARGET),Darwin)
@@ -111,18 +127,12 @@ ifeq ($(TARGET),Darwin)
 	LDFLAGS += -lgfortran
 	LDRPATH := -Wl,-rpath,@executable_path/../lib
 	EXE_LDFLAGS :=
-	SHARED_EXT := dylib
 	# MacOS sed needs an extra useless argument
 	SED_INPLACE = sed -i ''
 endif
 endif
 
-# the path to the reltrans library for the -L linker flag
-LIB_PATH := $(abspath $(BUILD)/lib)
-RELTRANS_SHARED_LIBRARY := $(BUILD)/lib/libreltrans.$(SHARED_EXT)
-LIB_KERRZ = $(shell python3 -c "import kerrz_lib ; print(kerrz_lib.bindings.KERRZ_PATH)")
-LIB_KERRZ_SYMLINK := $(BUILD)/lib/libkerrz.$(SHARED_EXT)
-KERRZ_F90 := $(BUILD)/cache/kerrz.f90
+COMMON_OBJECTS := $(BUILD)/cache/kerrz.o $(BUILD)/cache/constants.o
 
 all: $(BUILD) $(RELTRANS_SHARED_LIBRARY)
 
@@ -142,12 +152,12 @@ coverage.info:
 covreport: coverage.info
 	genhtml --output-directory $(BUILD)/html coverage.info
 
-$(BUILD)/bin/relcli: ./utils/cli.c $(BUILD)/lib/libreltrans.$(SHARED_EXT)
+$(BUILD)/bin/relcli: ./utils/cli.c $(RELTRANS_SHARED_LIBRARY)
 	$(CC) $(CFLAGS) utils/cli.c -o $@ \
 		-L$(BUILD)/lib -lgfortran -lc -lm $(EXE_LDFLAGS) \
 		$(LDRPATH) -lreltrans
 
-$(BUILD)/bin/dummy: ./utils/dummy.c $(BUILD)/lib/libreltrans.$(SHARED_EXT)
+$(BUILD)/bin/dummy: ./utils/dummy.c $(RELTRANS_SHARED_LIBRARY)
 	$(CC) $(CFLAGS) utils/dummy.c -o $@ \
 		-L$(BUILD)/lib -lgfortran -lc -lm $(EXE_LDFLAGS) \
 		$(LDRPATH) -lreltrans
@@ -161,10 +171,10 @@ $(BUILD)/bin/dummy: ./utils/dummy.c $(BUILD)/lib/libreltrans.$(SHARED_EXT)
 # someone wants to install it to a different location, the easiest thing to do
 # would be to either tell them to run `make BUILD=/path/to/opt/`, or to invoke
 # `install_name_tool` (see discussion in PR #55).
-$(RELTRANS_SHARED_LIBRARY): $(BUILD)/cache/wrappers.o $(BUILD)/cache/kerrz.o $(BUILD)/cache/constants.o
+$(RELTRANS_SHARED_LIBRARY): $(BUILD)/cache/wrappers.o $(COMMON_OBJECTS)
 	$(FC) $(FFLAGS) $^ -o $(abspath $@) $(LDFLAGS)
 
-$(BUILD)/cache/wrappers.o: $(ROOTDIR)/wrappers.f90 $(BUILD)/cache/kerrz.o $(BUILD)/cache/constants.o $(ALL_RELTRANS_SOURCE_FILES)
+$(BUILD)/cache/wrappers.o: $(ROOTDIR)/wrappers.f90 $(COMMON_OBJECTS) $(ALL_RELTRANS_SOURCE_FILES)
 	$(FC) $(FFLAGS) -c $< -o $@
 
 $(BUILD)/cache/%.o: $(ROOTDIR)/subroutines/%.f90
@@ -184,16 +194,8 @@ clean:
 format:
 	clang-format -i ./utils/cli.c
 
-$(BUILD)/cache/kerrz.o: $(KERRZ_F90) $(LIB_KERRZ_SYMLINK)
+$(BUILD)/cache/kerrz.o: $(KERRZ_F90)
 	$(FC) $(FFLAGS) -c $< -o $@
-
-$(LIB_KERRZ_SYMLINK):
-	# Assume kerrz is pip-installed
-	# so just symlink the library so we have the library in a convenient place
-	ln -s "$(LIB_KERRZ)" "$@"
-
-$(KERRZ_F90):
-	ln -s $(shell python3 -c "import kerrz_lib ; print(kerrz_lib.bindings.KERRZ_PATH.parent / 'kerrz.f90')") "$@"
 
 .PHONY: xspec
 xspec: $(RELTRANS_SHARED_LIBRARY) xspec/lmodel_reltrans.dat xspec/compile_reltrans.xcm

@@ -1,5 +1,6 @@
 include 'subroutines/kerrz.f90'
 include 'subroutines/xspec_interface.f90'
+include 'subroutines/environmentvariables.f90'
 include 'subroutines/modules.f90'
 include 'subroutines/common.f90'
 
@@ -7,9 +8,6 @@ include 'subroutines/continuum/getcont.f90'
 include 'subroutines/continuum/init_cont.f90'
 
 include 'subroutines/utils/crebin.f90'
-include 'subroutines/utils/get_env_int.f90'
-include 'subroutines/utils/get_env_real.f90'
-include 'subroutines/utils/get_env_char.f90'
 include 'subroutines/utils/get_index.f90'
 include 'subroutines/utils/rebinE.f90'
 include 'subroutines/utils/str2int.f90'

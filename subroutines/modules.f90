@@ -53,12 +53,6 @@ contains
       
 end module telematrix2
 
-module env_variables
-  implicit none
-  integer :: adensity, idum
-  save idum
-end module env_variables
-
 module saved_variables
   use rtconstants, only: wp
   implicit none
@@ -221,7 +215,6 @@ contains
   subroutine conv_one_FFTw(earx,Gamma,photarx,reline,imline,ReW_conv,ImW_conv,DC,nlp)
     implicit none
     integer, intent(in) :: DC, nlp 
-    real(wp)            :: dyn
     real(wp), intent(in)    :: photarx(nex), earx(0:nex), Gamma
     real(wp), intent(in)    :: reline(nlp,nex), imline(nlp,nex)
     real(wp), intent(inout) :: ReW_conv(nlp,nex), ImW_conv(nlp,nex)

@@ -235,10 +235,10 @@ end subroutine tdrtdist
 
 !-----------------------------------------------------------------------
 subroutine simrtdbl(ear, ne, param, ifl, photar)
+  use envvars, only: read_env_integer
   use rtconstants, only: wp
   use random_numbers, only: gasdev
   use telematrix
-  use env_variables
   implicit none
   integer :: ne, ifl, Cp, dset, i
   real(wp) :: ear(0:ne), param(28), photar(ne), par(32)
@@ -251,7 +251,7 @@ subroutine simrtdbl(ear, ne, param, ifl, photar)
   real(wp) :: dlag(ne),G2,ReG,ImG,Psnoise,Prnoise,br,bs(ne)
   real(wp) :: flo,fhi,fc,lag(ne),lagsim(ne)
   real(wp), parameter :: pi = acos(-1.0_wp)
-  integer  unit,xunit,status,j
+  integer  unit,xunit,status,j,idum
   real(wp) E1,E2,frac
   character (len=200) command,flxlagfile,phalagfile,rsplagfile,lagfile,root
 ! Settings
@@ -296,6 +296,8 @@ subroutine simrtdbl(ear, ne, param, ifl, photar)
   flo = par(23)
   fhi = par(24)
   fc  = 0.5_wp * ( fhi + flo )
+
+  idum = read_env_integer("SEED_SIM", -2851043)
   
 ! Get `folded' lags
   par(25) = 6.0_wp !ReIm
@@ -412,10 +414,10 @@ end subroutine simrtdbl
 
 !-----------------------------------------------------------------------
 subroutine simrtdist(ear, ne, param, ifl, photar)
+  use envvars, only: read_env_integer
   use rtconstants, only: wp
   use random_numbers, only: gasdev
   use telematrix
-  use env_variables
   implicit none
   integer :: ne, ifl, Cp, dset, i
   real(wp) :: ear(0:ne), param(27), photar(ne), par(32)
@@ -428,7 +430,7 @@ subroutine simrtdist(ear, ne, param, ifl, photar)
   real(wp) :: dlag(ne),G2,ReG,ImG,Psnoise,Prnoise,br,bs(ne)
   real(wp) :: flo,fhi,fc,lag(ne),lagsim(ne)
   real(wp), parameter :: pi = acos(-1.0_wp)
-  integer unit,xunit,status,j
+  integer unit,xunit,status,j,idum
   real(wp) E1,E2,frac
   character (len=200) command,flxlagfile,phalagfile,rsplagfile,lagfile,root
 ! Settings
@@ -473,6 +475,8 @@ subroutine simrtdist(ear, ne, param, ifl, photar)
   flo = par(23)
   fhi = par(24)
   fc  = 0.5_wp * ( fhi + flo )
+
+  idum = read_env_integer("SEED_SIM", -2851043)
   
 ! Get `folded' lags
   par(25) = 6.0_wp !ReIm
@@ -606,6 +610,7 @@ subroutine simrelt_extra(ear, ne, param, ifl, photar, br, mur, variability)
   !   br: background count rate
   !   mur: source count rate
   !   variability: (fractional rms)^2 / Hz
+  use envvars, only: read_env_integer
   use rtconstants, only: wp
   use random_numbers, only: gasdev
   use telematrix
@@ -631,12 +636,12 @@ subroutine simrelt_extra(ear, ne, param, ifl, photar, br, mur, variability)
 
   integer :: nlp !number of lampposts
 
-  data idum/-2851043/
-  save idum
   character (len=200) command,flxlagfile,phalagfile,rsplagfile,lagfile,root
 
   character (len=200) cross_path
   integer cross_fd
+
+  idum = read_env_integer("SEED_SIM", -2851043)
 
   ! Reset instrument files lest they have changed
   call reset_instrument_files()

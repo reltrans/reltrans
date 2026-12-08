@@ -280,7 +280,6 @@ subroutine genreltrans(Cp, dset, nlp, ear, ne, param, ifl, photar)
     use gr_continuum
     use m_genreltrans
     use m_traces, only: calculate_continuum_traces, calculate_disc_traces
-    use env_variables
     use saved_variables
     use telematrix2
     use rtconstants

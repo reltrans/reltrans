@@ -10,21 +10,21 @@ subroutine radfuncs_dist(config, model_args, fcons)
 ! logner(1:xe) -- Log10 of electron density as a function of r (via radial_grids)
 !note: this does not work with multiple lamposts for now
 
+  use envvars, only: read_env_integer
   use rtconstants, only: wp
   use common_types
   use dyn_gr, only: ndelta, rlp, dcosdr, cosd, npts
   use radial_grids, only: logxir, gsdr, logner, pnorm, logxir_natural
-  use env_variables, only : adensity
   implicit none
   type(t_config),          intent(in) :: config
   type(t_model_arguments), intent(in) :: model_args
   real(wp),        intent(in) :: fcons
-  integer          :: i, kk, get_index, get_env_int, verbose
+  integer          :: i, kk, get_index, verbose
   real(wp) :: re,re1(config%xe),zA_logne,cosfac,mus,interper,newtex,mudisk
   real(wp), parameter :: pi = acos(-1.0_wp)
   real(wp) :: ptf,pfunc_raw,gsd,dglpfacthick,eps_bol,Fx(config%xe),logxir_raw(config%xe),mui,dinang
   real(wp) :: dareafac,lximax
-  
+
 ! Set disk opening angle
   mudisk   = model_args%honr / sqrt( model_args%honr**2 + 1.0_wp  )
 ! Now loop through xe radial bins
@@ -37,8 +37,8 @@ subroutine radfuncs_dist(config, model_args, fcons)
      !Density
      !IF adensity = 0 logner(i)=dble(model_args%lognep) for every i
      !IF adensity = 1 logner(i)=zA_logne(re,model_args%rin,dble(model_args%lognep) where re depends on i
-     logner(i) = abs(model_args%lognep * (adensity - 1))
-     logner(i) = logner(i) + (adensity * zA_logne(re,model_args%rin,model_args%lognep))
+     logner(i) = abs(model_args%lognep * (config%adensity - 1))
+     logner(i) = logner(i) + (config%adensity * zA_logne(re,model_args%rin,model_args%lognep))
      !Interpolate functions from rpl grid
      kk     = get_index(rlp,ndelta,re,config%rmin,npts(1))
      cosfac = interper(rlp,dcosdr,ndelta,re,kk)
@@ -65,12 +65,12 @@ subroutine radfuncs_dist(config, model_args, fcons)
   ! logxir_natural: unmodified (natural) ionization parameter before clipping
   ! logxir: effective ionization parameter after clipping
   logxir_natural = logxir  ! Need for the post processing code
-  
+
   !check max and min for both ionisation and density
   logxir = max( logxir , 0.0_wp  )
   logxir = min( logxir , 4.7_wp )
 
-  verbose = get_env_int("REV_VERB",0)
+  verbose = read_env_integer("REV_VERB",0)
   if( verbose .gt. 2 )then
      !Write out logxir for plots
      lximax = -huge(lximax)
