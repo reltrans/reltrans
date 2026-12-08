@@ -15,7 +15,7 @@ module rtconstants
     !> The working precision used for all real and complex values in reltrans.
     integer, parameter :: wp = real64
     !> Single precision. Only for interfaces to external single-precision
-    !> routines (XSPEC's xsatbl and donthcomp); do not use for computation.
+    !> routines (XSPEC's donthcomp); do not use for computation.
     integer, parameter :: sp = real32
 
     !> The `re_im` parameter enumeration. Possible values are:
@@ -44,6 +44,13 @@ module rtconstants
     logical, parameter :: IS_DEBUG_BUILD = (RELTRANS_BUILD_DEBUG == 1)
     real(wp), parameter :: pi = acos(-1.0_wp)
     real(wp), parameter :: dtol = 1e-8_wp
+
+    ! Which Xillver or reflection spectrum to use.
+    integer, parameter ::                                                      &
+        REFL_NONE        = -1312, & ! A randomly chosen number
+        REFL_XILLVER     = -1,                                                 &
+        REFL_XILLVER_D   =  1,                                                 &
+        REFL_XILLVER_DCP =  2
 
 contains
 

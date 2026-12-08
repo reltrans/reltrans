@@ -19,7 +19,7 @@ setup(
     author="Reltrans Contributors",
     author_email="todo@example.com",
     python_requires=">=3.6",
-    install_requires=["xspectrampoline", "numpy", "kerrz-lib>=0.4.1"],
+    install_requires=[line for line in pathlib.Path("requirements.txt").read_text().splitlines() if line],
     license="MIT",
     name=package_name,
     version=version,

@@ -1,5 +1,6 @@
 module common_types
-    use rtconstants, only: wp
+    use rtconstants, only: wp, REFL_NONE
+    use foist_interface, only: foist_TableModel
     use kerrz, only: krz_KerrMetric
     use iso_c_binding, only: c_char, c_null_char
     implicit none
@@ -129,6 +130,12 @@ module common_types
         ! The path to the currently loaded reflection table.
         ! This uses `c_char` so that it can be passed to `foist` and be null terminated.
         character(kind=c_char, len=:), allocatable :: reltrans_tables
+
+        ! The 'type' of the currently loaded reflection model. This is the same as the `Cp` parameter.
+        integer :: reflection_table_type = REFL_NONE
+
+        ! The reflection table model.
+        type(foist_TableModel) :: reflection_table
      end type t_config
 
     type :: t_arrays

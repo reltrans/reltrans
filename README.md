@@ -19,7 +19,7 @@ git clone https://github.com/reltrans/reltrans
 cd reltrans
 
 # Install dependencies
-pip install xspectrampoline kerrz-lib
+pip install -r requirements.txt
 
 # And compile:
 make

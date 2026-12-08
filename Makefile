@@ -52,6 +52,10 @@ KERRZ_PATH := $(shell python3 -m kerrz_lib.path)
 LIB_KERRZ = $(KERRZ_PATH)/libkerrz.$(SHARED_EXT)
 KERRZ_F90 = $(KERRZ_PATH)/kerrz.f90
 
+FOIST_PATH := $(shell python3 -m foist.path)
+LIB_FOIST = $(FOIST_PATH)/libfoist.$(SHARED_EXT)
+FOIST_F90 = $(FOIST_PATH)/foist.f90
+
 CFLAGS := -fno-omit-frame-pointer
 
 # A note on the warnings flags: the `no-missing-include-dirs` is included
@@ -70,6 +74,7 @@ FFLAGS := -cpp -DHAVE_INLINE \
 		  -Wno-compare-reals
 
 LDFLAGS := -lkerrz -L$(KERRZ_PATH) -Wl,-rpath,'$(abspath $(KERRZ_PATH))' \
+	-lfoist -L$(FOIST_PATH) -Wl,-rpath,'$(abspath $(FOIST_PATH))' \
 	-Wl,-rpath,'$(abspath $(BUILD)/lib)' -L$(BUILD)/lib \
 	-L$(HEADAS_LIB) -lXSFunctions -lXSModel -lfftw3 \
 	$(shell ls -1 $(HEADAS_LIB)/libcfitsio.*$(SHARED_EXT)* | head -n1) \
@@ -132,7 +137,7 @@ ifeq ($(TARGET),Darwin)
 endif
 endif
 
-COMMON_OBJECTS := $(BUILD)/cache/kerrz.o $(BUILD)/cache/constants.o
+COMMON_OBJECTS := $(BUILD)/cache/kerrz.o $(BUILD)/cache/foist.o $(BUILD)/cache/constants.o
 
 all: $(BUILD) $(RELTRANS_SHARED_LIBRARY)
 
@@ -195,6 +200,9 @@ format:
 	clang-format -i ./utils/cli.c
 
 $(BUILD)/cache/kerrz.o: $(KERRZ_F90)
+	$(FC) $(FFLAGS) -c $< -o $@
+
+$(BUILD)/cache/foist.o: $(FOIST_F90)
 	$(FC) $(FFLAGS) -c $< -o $@
 
 .PHONY: xspec

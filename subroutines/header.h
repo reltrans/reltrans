@@ -14,9 +14,6 @@ include 'subroutines/utils/str2int.f90'
 include 'subroutines/utils/str2real.f90'
 include 'subroutines/utils/strenv.f90'
 
-include 'subroutines/rest_frame_reflection/get_xillver.f90'
-include 'subroutines/rest_frame_reflection/rest_frame.f90'
-
 include 'subroutines/radial_profiles/interper.f90'
 include 'subroutines/radial_profiles/logxiraw.f90'
 include 'subroutines/radial_profiles/mylogne.f90'
@@ -30,6 +27,7 @@ include 'subroutines/radial_profiles/zA_logne.f90'
 
 include 'subroutines/raytracing.f90'
 
+include 'subroutines/rest_frame.f90'
 include 'subroutines/angles.f90'
 include 'subroutines/bkgroutines.f90'
 include 'subroutines/checks.f90'
