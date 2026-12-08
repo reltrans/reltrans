@@ -237,20 +237,21 @@ subroutine lag_freq_nocoh(nex,earx,nf,fix,flo,fhi,Emin,Emax,nlp,contx,absorbx,ta
 end subroutine lag_freq_nocoh
 
 subroutine energy_bounds(nex,Emin,Emax,Ea1,Ea2,Eb1,Eb2)
+    use envvars, only: read_env_real
     use rtconstants, only: wp
-    use telematrix 
+    use telematrix
     implicit none
     integer, intent(in) :: nex
-    integer, intent(out):: Ea1,Ea2,Eb1,Eb2 
+    integer, intent(out):: Ea1,Ea2,Eb1,Eb2
     real(wp), intent(in)    :: Emin,Emax
     real(wp)            :: band1_Elo,band1_Ehi,band2_Elo,band2_Ehi
-    real(wp) :: get_env_real, dum
-     
+    real(wp) :: dum
+
     if( needchans ) then
-        band1_Elo = get_env_real("EMIN_REF",0.0_wp)
-        band1_Ehi = get_env_real("EMAX_REF",0.0_wp)
-        band2_Elo = get_env_real("EMIN_REF2",0.0_wp)
-        band2_Ehi = get_env_real("EMAX_REF2",0.0_wp)
+        band1_Elo = read_env_real("EMIN_REF",0.0_wp)
+        band1_Ehi = read_env_real("EMAX_REF",0.0_wp)
+        band2_Elo = read_env_real("EMIN_REF2",0.0_wp)
+        band2_Ehi = read_env_real("EMAX_REF2",0.0_wp)
         if (band1_Elo .eq. 0.0_wp) then
             write(*,*)"Enter lower energy in the first band"
             read(*,*) band1_Elo

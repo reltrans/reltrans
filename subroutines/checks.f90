@@ -57,6 +57,7 @@ subroutine need_check(Cp,Cpsave,param,paramsave,fhi,flo,fhisave,flosave,nf,nfsav
 !> Outputs:
 !>     needtrans: if true, we must do the kernel calculation
 !>     neecconv:  if true, we must do the convolution
+    use envvars, only: read_env_integer
     use rtconstants, only: dtol, wp
     implicit none 
     integer         , intent(in)  :: Cp, Cpsave, nf, nfsave
@@ -67,12 +68,11 @@ subroutine need_check(Cp,Cpsave,param,paramsave,fhi,flo,fhisave,flosave,nf,nfsav
     integer :: i
 
     ! functions
-    integer :: get_env_int
     needtrans = .false.
     needconv  = .false.
 
     ! Optionally disable the caches
-    if (0 .ne. get_env_int("REV_NOSAV", 0)) then
+    if (0 .ne. read_env_integer("REV_NOSAV", 0)) then
         print *, "Applying cache overwrite"
         needtrans = .true.
         needconv = .true.

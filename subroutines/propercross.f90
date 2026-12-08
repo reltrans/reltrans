@@ -71,6 +71,7 @@ end subroutine propercross
 
 !-----------------------------------------------------------------------
 subroutine response_and_energy_bounds(resp_matr)
+  use envvars, only: read_env_real
   use rtconstants, only: wp
   use telematrix
   use telematrix2
@@ -78,7 +79,6 @@ subroutine response_and_energy_bounds(resp_matr)
   integer, INTENT(IN) :: resp_matr
   
   real(wp) :: dum
-  real(wp) :: get_env_real
   integer  :: i
   
 !Read from response file
@@ -88,8 +88,8 @@ subroutine response_and_energy_bounds(resp_matr)
      endif
       !Get energy bounds of the reference band
      if( needchans )then
-        Elo = get_env_real("EMIN_REF",0.0_wp)
-        Ehi = get_env_real("EMAX_REF",0.0_wp)
+        Elo = read_env_real("EMIN_REF",0.0_wp)
+        Ehi = read_env_real("EMAX_REF",0.0_wp)
         if (Elo .eq. 0.0_wp) then
            write(*,*)"Enter lower energy in reference band"
            read(*,*)Elo
@@ -121,8 +121,8 @@ subroutine response_and_energy_bounds(resp_matr)
      endif
      !second response matrix     
      if( needchans2 )then
-        Elo2 = get_env_real("EMIN_REF2",0.0_wp)
-        Ehi2 = get_env_real("EMAX_REF2",0.0_wp)
+        Elo2 = read_env_real("EMIN_REF2",0.0_wp)
+        Ehi2 = read_env_real("EMAX_REF2",0.0_wp)
         if (Elo2 .eq. 0.0_wp) then
            write(*,*)"Enter lower energy in reference band of the second response"
            read(*,*)Elo2
@@ -187,6 +187,7 @@ subroutine response_and_energy_bounds(resp_matr)
 
 !-----------------------------------------------------------------------
 subroutine propercross_NOmatrix(nex, nf, earx, ReSraw, ImSraw, ReGraw, ImGraw)
+  use envvars, only: read_env_real
   use rtconstants, only: wp
   use telematrix
   implicit none
@@ -194,14 +195,13 @@ subroutine propercross_NOmatrix(nex, nf, earx, ReSraw, ImSraw, ReGraw, ImGraw)
   real(wp),    intent(in)  :: earx(0:nex), ReSraw(nex,nf), ImSraw(nex,nf)
   real(wp),    intent(out) :: ReGraw(nex,nf), ImGraw(nex,nf)
   real(wp)             :: reref, imref, dum, dE
-  real(wp)             :: get_env_real
   integer              :: i, j
   
   
   !Get energy bounds of the reference band
   if( needchans )then
-    Elo = get_env_real("EMIN_REF",0.0_wp)
-    Ehi = get_env_real("EMAX_REF",0.0_wp)
+    Elo = read_env_real("EMIN_REF",0.0_wp)
+    Ehi = read_env_real("EMAX_REF",0.0_wp)
     if (Elo .eq. 0.0_wp) then
       write(*,*)"Enter lower energy in reference band"
       read(*,*)Elo

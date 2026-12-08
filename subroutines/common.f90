@@ -1,6 +1,7 @@
 module common_types
     use rtconstants, only: wp
     use kerrz, only: krz_KerrMetric
+    use iso_c_binding, only: c_char, c_null_char
     implicit none
 
     ! This type is instantiated per-call, so is thread safe.
@@ -86,6 +87,11 @@ module common_types
 
         real(wp) :: DeltaGamma = 0.01_wp
 
+        ! Which density profile should be used.
+        integer :: adensity = 0
+        ! The random number generator seed.
+        integer :: idum = 42
+
         ! Use ring-like coronal model. Should future models get added, this
         ! could be promoted to an enumeration of some description.
         logical :: ring_like = .false.
@@ -120,6 +126,9 @@ module common_types
         integer :: DC, ionvariation
         real(wp) :: dlogxi1, dlogxi2
 
+        ! The path to the currently loaded reflection table.
+        ! This uses `c_char` so that it can be passed to `foist` and be null terminated.
+        character(kind=c_char, len=:), allocatable :: reltrans_tables
      end type t_config
 
     type :: t_arrays
@@ -148,7 +157,7 @@ contains
       global_config%firstcall = .true.
       call reset_instrument_files()
     end subroutine reset_reltrans
- 
+
     subroutine reset_instrument_files() bind(C, name="reset_instrument_files")
       ! De-allocate any and all instrument files
       use telematrix
@@ -270,49 +279,45 @@ contains
 
     ! Read in environment variables that configure reltrans
     subroutine read_environment_variables(config)
-        use env_variables, only: adensity, idum
-        use xillver_tables, only: path_tables, xillver, xillverDCp,pathname_xillver, pathname_xillverDCp
+        use envvars, only: read_env_alloc, read_env_integer
+        use xillver_tables, only: xillver, xillverDCp,pathname_xillver, pathname_xillverDCp
         type(t_config), intent(inout) :: config
-        integer :: get_env_int
-        character (len=200) :: get_env_char
-        config%me = get_env_int("MU_ZONES", 1)
-        config%xe = get_env_int("ION_ZONES", 20)
+        config%me = read_env_integer("MU_ZONES", 1)
+        config%xe = read_env_integer("ION_ZONES", 20)
         ! verbose:
         ! 0: XSPEC output only
         ! 1: Print quantities to terminal + 0
         ! 2: Model components, radial scalings, impulse responses written to
         ! file + 1
-        config%verbose = get_env_int("REV_VERB", 0)
+        config%verbose = read_env_integer("REV_VERB", 0)
         ! include pivoting reflection
-        config%refvar = get_env_int("REF_VAR", 1)
+        config%refvar = read_env_integer("REF_VAR", 1)
         ! include ionisation changes
-        config%ionvar = get_env_int("ION_VAR", 1)
+        config%ionvar = read_env_integer("ION_VAR", 1)
 
-        ! these are set in `env_variables`
-        ! seed for simulation
-        idum = get_env_int("SEED_SIM", -2851043)
-        ! decide between zone A density profile or constant density profile
-        adensity = max(min(get_env_int("A_DENSITY", 0), 1), 0)
-        
+        config%idum = read_env_integer("SEED_SIM", -2851043)
+        ! Decide between zone A density profile or constant density profile
+        config%adensity = max(min(read_env_integer("A_DENSITY", 0), 1), 0)
+
+        call read_env_alloc(config%reltrans_tables, "RELTRANS_TABLES", .true.)
         ! this is from xillver_tables, sets the paths where the tables are read
         ! from
-        path_tables = get_env_char("RELTRANS_TABLES", './')
-        write(pathname_xillver, '(A, A, A)') trim(path_tables), '/', trim(xillver)
-        write(pathname_xillverDCp, '(A, A, A)') trim(path_tables), '/', trim(xillverDCp)
+        write(pathname_xillver, '(A, A, A)') trim(config%reltrans_tables), '/', trim(xillver)
+        write(pathname_xillverDCp, '(A, A, A)') trim(config%reltrans_tables), '/', trim(xillverDCp)
 
         write(*,*)"----------------------------------------------------"
         write(*,*)" *** ENVIRONMENT VARIABLES *** "
         write(*,*)
         write(*,*) 'RADIAL ZONES', config%xe
         write(*,*) 'ANGLE ZONES', config%me
-        if (adensity .eq. 0.0_wp) then
-            write(*,*) 'A_DENSITY:', adensity, 'Density profile is constant'
+        if (config%adensity .eq. 0.0_wp) then
+            write(*,*) 'A_DENSITY:', config%adensity, 'Density profile is constant'
         else
-            write(*,*) 'A_DENSITY:', adensity, 'Density profile is zone A SS73'
+            write(*,*) 'A_DENSITY:', config%adensity, 'Density profile is zone A SS73'
         endif
         write(*,*) 'VERBOSE is ', config%verbose
         write(*,*) 'REFVAR is ', config%refvar
-        write(*,*) 'IONVAR is ', config%ionvar 
+        write(*,*) 'IONVAR is ', config%ionvar
         write(*,*)"----------------------------------------------------"
 
       end subroutine read_environment_variables
@@ -363,7 +368,7 @@ contains
         real(wp) :: fhicheck, flocheck
 
         fhicheck = fhisave /(4.92695275718945e-06_wp * model_args%Mass)
-        flocheck = flosave /(4.92695275718945e-06_wp * model_args%Mass)            
+        flocheck = flosave /(4.92695275718945e-06_wp * model_args%Mass)
 
         if ( abs(1.0_wp - model_args%floHz/flocheck) .gt. dtol ) then
             needs_allocating = .true.
@@ -385,7 +390,7 @@ contains
                     *(model_args%fhiHz                                         &
                     / model_args%floHz)**(real(i, wp) / real(config%nf, wp))
             end do
-                       
+
             ! reallocate the transfer function arrays
             if (allocated(arrays%ker_W0)) deallocate(arrays%ker_W0)
             allocate(arrays%ker_W0(model_args%nlp,nex,config%nf,config%me,config%xe))

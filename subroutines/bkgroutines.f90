@@ -3,13 +3,14 @@ subroutine readinbkg
 ! Reads in the background spectrum
 ! ***Must already know numchn***
 ! ***Must have already initialised bkgcounts and bkgrate***  
+  use envvars, only: read_env_real
   use rtconstants, only: wp
   use telematrix
   implicit none
   integer status,U1,readwrite,blocksize,i,colnum,felem
   integer nelem
   integer nullval
-  real(wp) Texp,bcorr, get_env_real
+  real(wp) Texp,bcorr
   logical anynull
   character (len=500) strenv
   character (len=200) comment, bkgenv
@@ -23,7 +24,7 @@ subroutine readinbkg
   endif
 
 ! Get background scaling factor
-  bcorr = get_env_real("BACKSCL",0.0_wp)
+  bcorr = read_env_real("BACKSCL", 0.0_wp)
   if (bcorr .eq. 0.0_wp) then
      write(*,*)"Enter BACKSCAL factor (enter 1 if you dont know what this is)"
      read(*,*)bcorr

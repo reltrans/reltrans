@@ -10,7 +10,6 @@ subroutine radfunctions_dens(config, model_args, arrays)
     !       dfer_arr(1:config%xe) - emissivity-related radial scaling array
     use rtconstants, only: wp
     use common_types
-    use env_variables, only : adensity
     use dyn_gr, only: ndelta, rlp, dcosdr, cosd, npts
     use radial_grids, only: logxir, gsdr, logner, logxir_natural
     implicit none
@@ -48,7 +47,7 @@ subroutine radfunctions_dens(config, model_args, arrays)
         xitot = 0.0_wp 
         gsd_temp = 0.0_wp
         !Now calculate the raw density (this matters only for high dens model reltransD)
-        logner(i) = adensity * mylogne(rad(i), model_args%rin)
+        logner(i) = config%adensity * mylogne(rad(i), model_args%rin)
         do m=1,model_args%nlp
             do l=1,ndelta
                 rlp_column(l) = rlp(l,m)
