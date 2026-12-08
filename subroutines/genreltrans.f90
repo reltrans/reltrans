@@ -116,7 +116,7 @@ contains
         use conv_mod, only: nex, conv_one_FFTw
         use gr_continuum, only: gso, lens
         use radial_grids, only: logner, gsdr, logxir
-        type(t_config), intent(in) :: config
+        type(t_config), intent(inout) :: config
         type(t_model_arguments), intent(in) :: model_args
         type(t_arrays), intent(inout) :: arrays
 
@@ -176,24 +176,25 @@ contains
                 thetae = acos(mue) * 180.0_wp / pi
                 if (config%me .eq. 1) thetae = model_args%inc
                 ! Call restframe reflection model
-                call rest_frame(model_args, arrays, Gamma0, logne,             &
+                call rest_frame(config, model_args, arrays, Gamma0, logne,     &
                     Cutoff_0, logxi0, thetae, photarx)
                 ! NON LINEAR EFFECTS
                 if (config%DC .eq. 0) then
                     ! Gamma variations
                     logxi1 = logxi0 + ionvariation * dlogxi1
-                    call rest_frame(model_args, arrays, Gamma1, logne,          &
+                    call rest_frame(config, model_args, arrays, Gamma1, logne, &
                        Cutoff_0, logxi1, thetae, photarx_1)
                     logxi2 = logxi0 + ionvariation * dlogxi2
-                    call rest_frame(model_args, arrays, Gamma2, logne,          &
+                    call rest_frame(config, model_args, arrays, Gamma2, logne, &
                        Cutoff_0, logxi2, thetae, photarx_2)
                     photarx_delta = (photarx_2 - photarx_1)/(Gamma2-Gamma1)
                     ! xi variations
-                    call rest_frame(model_args, arrays, Gamma0, logne,          &
+                    call rest_frame(config, model_args, arrays, Gamma0, logne, &
                        Cutoff_0, logxi1, thetae, photarx_1)
-                    call rest_frame(model_args, arrays, Gamma0, logne,          &
+                    call rest_frame(config, model_args, arrays, Gamma0, logne, &
                        Cutoff_0, logxi2, thetae, photarx_2)
-                    photarx_dlogxi = 0.434294481_wp * (photarx_2 - photarx_1) / (dlogxi2-dlogxi1) !pre-factor is 1/ln10
+                    photarx_dlogxi = 0.434294481_wp *                          &
+                        (photarx_2 - photarx_1) / (dlogxi2-dlogxi1) !pre-factor is 1/ln10
                 end if
                 ! Multiply by E^{Gamma-1} to make less steep
                 do i = 1, nex
