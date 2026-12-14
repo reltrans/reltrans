@@ -22,7 +22,9 @@ subroutine rest_frame(config, model_args, arrays, Gamma, logne, Cutoff, logxi, &
    use rtconstants, only: wp, REFL_NONE, REFL_XILLVER, REFL_XILLVER_DCP
    use common_types
    use foist_interface, only: foist_TableModel_deinit,                         &
-       foist_TableModel_initFile, FOIST_RETCODE_SUCCESS, foist_TableModel_interpolate_grid
+       foist_TableModel_initFile, FOIST_RETCODE_SUCCESS,                       &
+       foist_TableModel_interpolate_grid,                                      &
+       foist_TableModel_interpolate_grid_log
    use conv_mod, only: nex
    implicit none
    type(t_config), intent(inout) :: config
@@ -92,18 +94,33 @@ subroutine rest_frame(config, model_args, arrays, Gamma, logne, Cutoff, logxi, &
        deallocate(buffer)
    end if
 
-    select case (config%reflection_table_type)
-        case (REFL_XILLVER)
-            stat = foist_TableModel_interpolate_grid(config%reflection_table,  &
-                xillpar, arrays%earx, int(nex, kind=c_size_t), photar)
-        case (REFL_XILLVER_DCP)
-            stat = foist_TableModel_interpolate_grid(config%reflection_table,  &
-                xillparDcp, arrays%earx, int(nex, kind=c_size_t), photar)
-        case default
-            print *, "reltrans error: cannot call reflection type:",           &
-                config%reflection_table_type
-            stop
-    end select
+   ! TODO: is there no nicer way in Fortran do to this with generics?
+   select case (config%reflection_table_type)
+       case (REFL_XILLVER)
+           if (config%use_log_interpolation) then
+               stat = foist_TableModel_interpolate_grid_log(                   &
+                   config%reflection_table, xillpar, arrays%earx,              &
+                   int(nex, kind=c_size_t), photar)
+           else
+               stat = foist_TableModel_interpolate_grid(                       &
+                   config%reflection_table, xillpar, arrays%earx,              &
+                   int(nex, kind=c_size_t), photar)
+           end if
+       case (REFL_XILLVER_DCP)
+           if (config%use_log_interpolation) then
+               stat = foist_TableModel_interpolate_grid_log(                   &
+                   config%reflection_table, xillparDcp, arrays%earx,           &
+                   int(nex, kind=c_size_t), photar)
+           else
+               stat = foist_TableModel_interpolate_grid(                       &
+                   config%reflection_table, xillparDcp, arrays%earx,           &
+                   int(nex, kind=c_size_t), photar)
+           end if
+       case default
+           print *, "reltrans error: cannot call reflection type:",            &
+               config%reflection_table_type
+           stop
+   end select
 
    if (stat /= FOIST_RETCODE_SUCCESS) then
        print *, "foist error: failed to interpolate"

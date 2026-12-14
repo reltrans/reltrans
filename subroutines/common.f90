@@ -136,6 +136,11 @@ module common_types
 
         ! The reflection table model.
         type(foist_TableModel) :: reflection_table
+
+        ! Whether to use linear or logarithmic interpolation for the reflection tables.
+        ! Currently this defaults to false, but can be overwritten with the
+        ! `RT_LOG_INTERP=1` environment variable.
+        logical :: use_log_interpolation = .false.
      end type t_config
 
     type :: t_arrays
@@ -305,6 +310,9 @@ contains
         config%idum = read_env_integer("SEED_SIM", -2851043)
         ! Decide between zone A density profile or constant density profile
         config%adensity = max(min(read_env_integer("A_DENSITY", 0), 1), 0)
+
+        ! The interpolation scheme to use:
+        config%use_log_interpolation = 1 == read_env_integer("RT_LOG_INTERP", 0)
 
         call read_env_alloc(config%reltrans_tables, "RELTRANS_TABLES", .true.)
         ! this is from xillver_tables, sets the paths where the tables are read
